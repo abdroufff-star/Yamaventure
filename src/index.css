@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Oswald", "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-yama-orange: #E86A33;
+  --color-yama-orange-hover: #D15822;
+  --color-yama-dark: #141416;
+  --color-yama-charcoal: #1F2024;
+  --color-yama-surface: #F5F5F7;
+  --color-yama-border: #E4E4E7;
+}
+
+@layer base {
+  html, body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    background-color: var(--color-yama-surface);
+    color: var(--color-yama-dark);
+    font-family: var(--font-sans);
+  }
+
+  button, a, label, select, input {
+    touch-action: manipulation;
+  }
+
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 2px solid var(--color-yama-orange);
+    outline-offset: 2px;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+.dotted-leader {
+  border-bottom: 1.5px dotted rgba(255, 255, 255, 0.24);
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  body.printing-receipt #receipt-print-area,
+  body.printing-receipt #receipt-print-area * {
+    visibility: visible;
+  }
+  body.printing-receipt #receipt-print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 20px;
+    background: #ffffff;
+  }
+  body.printing-rekap #rekap-print-area,
+  body.printing-rekap #rekap-print-area * {
+    visibility: visible;
+  }
+  body.printing-rekap #rekap-print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 20px;
+    background: #ffffff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

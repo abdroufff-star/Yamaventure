@@ -1,0 +1,6 @@
+{
+  "name": "Yamaventure Outdoor",
+  "description": "Web app rental peralatan outdoor Yamaventure Outdoor dengan katalog live, pemesanan keranjang & QRIS dinamis, pantauan cuaca gunung Jawa Timur, pengingat WhatsApp, dan rekap bulanan.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "EquipmentItem": {
+      "title": "EquipmentItem",
+      "description": "Outdoor gear item available for rent in the Yamaventure catalog.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Tenda", "Tas", "Perlengkapan"] },
+        "price": { "type": "number" },
+        "stock": { "type": "number" },
+        "image": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "price", "stock", "image", "createdAt", "updatedAt"]
+    },
+    "RentalOrder": {
+      "title": "RentalOrder",
+      "description": "A customer equipment rental transaction with itemized gear, dates, payment info, and return status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingCode": { "type": "string", "minLength": 5, "maxLength": 20, "pattern": "^YMV-[0-9]{4,6}$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerWa": { "type": "string", "minLength": 6, "maxLength": 25 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "days": { "type": "number" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer", "QRIS"] },
+        "bankSummary": { "type": "string", "maxLength": 200 },
+        "collateralType": { "type": "string", "enum": ["e-KTP", "SIM", "Kartu Pelajar / Mahasiswa", "STNK", "Lainnya"] },
+        "hasCollateralPhoto": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Aktif", "Selesai"] },
+        "lastWaReminder": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "bookingCode", "customerName", "customerWa",
+        "startDate", "endDate", "days", "items", "subtotal", "discount",
+        "discountPercent", "total", "paymentMethod", "bankSummary",
+        "collateralType", "hasCollateralPhoto", "status", "lastWaReminder",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CollateralPhoto": {
+      "title": "CollateralPhoto",
+      "description": "Compressed collateral ID photo stored in a dedicated subcollection document to isolate sensitive ID photos and keep order list queries lightweight.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoData": { "type": "string", "minLength": 1, "maxLength": 180000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "photoData", "createdAt"]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Admin-managed customer contact record for quick autofill and WhatsApp follow-up.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "wa": { "type": "string", "minLength": 6, "maxLength": 25 },
+        "collateralType": { "type": "string", "enum": ["e-KTP", "SIM", "Kartu Pelajar / Mahasiswa", "STNK", "Lainnya"] },
+        "totalRentals": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "wa", "collateralType", "totalRentals", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront settings for discounts, payment bank accounts, static QRIS payload, and custom brand logo.",
+      "type": "object",
+      "properties": {
+        "discountEnabled": { "type": "boolean" },
+        "discountPercent": { "type": "number" },
+        "discountMinDays": { "type": "number" },
+        "discountMinSubtotal": { "type": "number" },
+        "banks": { "type": "array" },
+        "qrisPayload": { "type": "string", "maxLength": 1000 },
+        "customLogo": { "type": "string", "maxLength": 120000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "discountEnabled", "discountPercent", "discountMinDays",
+        "discountMinSubtotal", "banks", "qrisPayload", "customLogo", "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Admin role entry granting administrative privileges to a verified Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/equipment/{itemId}": {
+      "schema": { "$ref": "#/entities/EquipmentItem" },
+      "description": "Publicly readable catalog of outdoor equipment; admin manages CRUD and verified customers can reserve stock during checkout."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/RentalOrder" },
+      "description": "Rental orders containing customer PII; restricted to order owner and admins."
+    },
+    "/orders/{orderId}/collateral/{docId}": {
+      "schema": { "$ref": "#/entities/CollateralPhoto" },
+      "description": "Subcollection storing compressed collateral ID photo for an order; strictly gated on parent order ownership or admin role."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Admin-only customer contact directory (PII isolated from regular users)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Storefront configuration document at settings/store; readable publicly for discount and payment info, writable only by admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Role lookup table for application administrators."
+    }
+  }
+}
