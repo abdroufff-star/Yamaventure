@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import jsQR from 'jsqr';
 import {
   Building2,
-  Database,
   Download,
   Image as ImageIcon,
+  KeyRound,
   Percent,
   PlusCircle,
   QrCode,
+  RotateCcw,
   Trash2,
   Upload,
   Users,
@@ -39,45 +40,43 @@ import { BrandLogo, DynamicQrCode } from './BrandArtwork';
 
 interface AdminSectionProps {
   items: EquipmentItem[];
-  isCatalogSeeded: boolean;
   orders: RentalOrder[];
   customers: CustomerRecord[];
   settings: StoreSettings;
-  seeding: boolean;
-  onSeedOfficialCatalog: () => void;
+  onResetDemoData: () => void;
   onAddItem: (item: {
     name: string;
     category: EquipmentCategory;
     price: number;
     stock: number;
     image: string;
-  }) => Promise<void>;
+  }) => Promise<void> | void;
   onEditItem: (item: EquipmentItem) => void;
   onDeleteItem: (item: EquipmentItem) => void;
-  onSaveSettings: (nextSettings: StoreSettings) => Promise<void>;
+  onSaveSettings: (nextSettings: StoreSettings) => Promise<void> | void;
   onAddCustomer: (data: {
     name: string;
     wa: string;
     collateralType: CollateralType;
-  }) => Promise<void>;
+  }) => Promise<void> | void;
   onDeleteCustomer: (cust: CustomerRecord) => void;
+  onChangePassword: (oldPass: string, newPass: string) => boolean;
   onToast: (msg: string) => void;
 }
 
 export const AdminSection: React.FC<AdminSectionProps> = ({
   items,
-  isCatalogSeeded,
   orders,
   customers,
   settings,
-  seeding,
-  onSeedOfficialCatalog,
+  onResetDemoData,
   onAddItem,
   onEditItem,
   onDeleteItem,
   onSaveSettings,
   onAddCustomer,
   onDeleteCustomer,
+  onChangePassword,
   onToast,
 }) => {
   // Add equipment form
@@ -108,6 +107,10 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
   const [custName, setCustName] = useState('');
   const [custWa, setCustWa] = useState('');
   const [custCollateral, setCustCollateral] = useState<CollateralType>('e-KTP');
+
+  // Admin password change
+  const [oldPass, setOldPass] = useState('');
+  const [newPass, setNewPass] = useState('');
 
   useEffect(() => {
     setDiscEnabled(settings.discountEnabled);
@@ -342,24 +345,17 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
             Panel <span className="text-yama-orange">Admin</span>
           </h2>
           <p className="text-sm text-zinc-500">
-            Kelola inventaris barang, diskon keranjang, rekening transfer, QRIS dinamis, buku pelanggan, dan logo.
+            Kelola inventaris barang, diskon keranjang, rekening transfer, QRIS dinamis, buku pelanggan, logo, dan password admin.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onSeedOfficialCatalog}
-          disabled={seeding}
-          className="bg-yama-dark hover:bg-yama-orange disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-auto transition-colors whitespace-nowrap"
+          onClick={onResetDemoData}
+          className="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-auto transition-colors whitespace-nowrap"
         >
-          <Database className="w-4 h-4 text-yama-orange" />
-          <span>
-            {seeding
-              ? 'Menyinkronkan...'
-              : isCatalogSeeded
-                ? 'Sinkronkan 19 Alat Resmi'
-                : 'Simpan 19 Alat Resmi ke Database'}
-          </span>
+          <RotateCcw className="w-4 h-4" />
+          <span>Reset Data Demo</span>
         </button>
       </div>
 
@@ -803,7 +799,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
               <span>Buku Pelanggan Tersimpan ({customers.length})</span>
             </h3>
             <p className="text-xs text-zinc-500">
-              Data kontak penyewa tersimpan otomatis saat checkout mode admin.
+              Data kontak penyewa tersimpan otomatis saat checkout untuk memudahkan sewa berikutnya.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -921,40 +917,103 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
         </div>
       </div>
 
-      {/* Custom Brand Logo */}
-      <div className="bg-white rounded-2xl p-5 border border-yama-border space-y-4">
-        <h3 className="font-semibold text-sm text-yama-dark flex items-center gap-2">
-          <ImageIcon className="w-4 h-4 text-yama-orange" />
-          <span>Logo Aplikasi</span>
-        </h3>
-        <div className="flex items-center gap-4">
-          <BrandLogo customLogo={settings.customLogo} className="w-16 h-16" />
-          <div className="space-y-2">
-            <p className="text-xs text-zinc-500">
-              Unggah gambar logo asli Yamaventure (PNG/JPG) atau gunakan emblem vektor bawaan.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex items-center gap-1.5 bg-yama-dark hover:bg-zinc-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-yama-orange" />
-                <span>Unggah Logo</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleLogoUpload}
-                />
-              </label>
-              {settings.customLogo ? (
-                <button
-                  type="button"
-                  onClick={() => onSaveSettings({ ...settings, customLogo: '' })}
-                  className="bg-yama-surface hover:bg-zinc-200 text-zinc-700 text-xs font-semibold px-3.5 py-2 rounded-xl"
-                >
-                  Pakai Logo Bawaan
-                </button>
-              ) : null}
+      {/* Custom Brand Logo & Admin Password Security */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-2xl p-5 border border-yama-border space-y-4">
+          <h3 className="font-semibold text-sm text-yama-dark flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-yama-orange" />
+            <span>Logo Aplikasi</span>
+          </h3>
+          <div className="flex items-center gap-4">
+            <BrandLogo customLogo={settings.customLogo} className="w-16 h-16" />
+            <div className="space-y-2">
+              <p className="text-xs text-zinc-500">
+                Unggah gambar logo asli Yamaventure (PNG/JPG) atau gunakan emblem vektor bawaan.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex items-center gap-1.5 bg-yama-dark hover:bg-zinc-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-yama-orange" />
+                  <span>Unggah Logo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleLogoUpload}
+                  />
+                </label>
+                {settings.customLogo ? (
+                  <button
+                    type="button"
+                    onClick={() => void onSaveSettings({ ...settings, customLogo: '' })}
+                    className="bg-yama-surface hover:bg-zinc-200 text-zinc-700 text-xs font-semibold px-3.5 py-2 rounded-xl"
+                  >
+                    Pakai Logo Bawaan
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 border border-yama-border space-y-4">
+          <h3 className="font-semibold text-sm text-yama-dark flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-yama-orange" />
+            <span>Keamanan &amp; Password Mode Admin</span>
+          </h3>
+          <p className="text-xs text-zinc-500">
+            Ubah password yang digunakan untuk membuka tab Transaksi, Rekap Bulanan, dan Panel Admin.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (newPass.length < 4) {
+                onToast('Password baru minimal 4 karakter.');
+                return;
+              }
+              const ok = onChangePassword(oldPass, newPass);
+              if (ok) {
+                setOldPass('');
+                setNewPass('');
+              }
+            }}
+            className="space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                  Password Lama
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={oldPass}
+                  onChange={(e) => setOldPass(e.target.value)}
+                  placeholder="Masukkan password lama"
+                  className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                  Password Baru
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={4}
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  placeholder="Minimal 4 karakter"
+                  className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-sm"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="bg-yama-dark hover:bg-yama-orange text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors"
+            >
+              Perbarui Password Admin
+            </button>
+          </form>
         </div>
       </div>
     </section>

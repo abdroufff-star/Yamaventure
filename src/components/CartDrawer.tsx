@@ -38,7 +38,6 @@ import {
   getTodayStr,
 } from '../utils/helpers';
 import { DynamicQrCode } from './BrandArtwork';
-import { GoogleIcon } from './GoogleAuthModal';
 
 export interface CheckoutPayload {
   customerName: string;
@@ -63,15 +62,11 @@ interface CartDrawerProps {
   items: EquipmentItem[];
   settings: StoreSettings;
   customers: CustomerRecord[];
-  isSignedIn: boolean;
   isAdmin: boolean;
-  userDisplayName?: string | null;
-  submitting: boolean;
   onClose: () => void;
   onUpdateQty: (itemId: string, delta: number) => void;
   onRemoveItem: (itemId: string) => void;
-  onSignIn: () => Promise<boolean>;
-  onSubmitOrder: (payload: CheckoutPayload) => Promise<boolean>;
+  onSubmitOrder: (payload: CheckoutPayload) => boolean;
   onToast: (msg: string) => void;
 }
 
@@ -81,14 +76,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   items,
   settings,
   customers,
-  isSignedIn,
   isAdmin,
-  userDisplayName,
-  submitting,
   onClose,
   onUpdateQty,
   onRemoveItem,
-  onSignIn,
   onSubmitOrder,
   onToast,
 }) => {
@@ -107,12 +98,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-
-  useEffect(() => {
-    if (!customerName && userDisplayName && !isAdmin) {
-      setCustomerName(userDisplayName);
-    }
-  }, [userDisplayName, isAdmin, customerName]);
 
   useEffect(() => {
     const banks = settings.banks || [];
@@ -248,7 +233,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     onToast(`Data ${found.name} diisi otomatis.`);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
       onToast('Keranjang masih kosong. Pilih alat terlebih dahulu.');
@@ -263,11 +248,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
 
-    if (!isSignedIn) {
-      const ok = await onSignIn();
-      if (!ok) return;
-    }
-
     const chosenBank =
       paymentMethod === 'Transfer'
         ? settings.banks.find((b) => b.id === selectedBankId) || settings.banks[0] || null
@@ -280,7 +260,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         )
       : '';
 
-    const success = await onSubmitOrder({
+    const success = onSubmitOrder({
       customerName: cleanName,
       customerWa: cleanWa,
       startDate,
@@ -294,7 +274,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       bankSummary,
       collateralType,
       collateralPhoto,
-      saveToCustomerBook: isAdmin && saveCustomer,
+      saveToCustomerBook: saveCustomer,
     });
 
     if (success) {
@@ -484,17 +464,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 />
               </div>
 
-              {isAdmin ? (
-                <label className="flex items-center gap-2 text-xs text-zinc-600 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={saveCustomer}
-                    onChange={(e) => setSaveCustomer(e.target.checked)}
-                    className="rounded accent-yama-orange"
-                  />
-                  <span>Simpan nama & nomor WhatsApp ke Buku Pelanggan</span>
-                </label>
-              ) : null}
+              <label className="flex items-center gap-2 text-xs text-zinc-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveCustomer}
+                  onChange={(e) => setSaveCustomer(e.target.checked)}
+                  className="rounded accent-yama-orange"
+                />
+                <span>Simpan nama & nomor WhatsApp ke Buku Pelanggan</span>
+              </label>
             </div>
 
             {/* Collateral Section */}
@@ -736,29 +714,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
             <button
               type="submit"
-              disabled={submitting || cart.length === 0}
+              disabled={cart.length === 0}
               className="w-full bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-50 text-white font-semibold py-3.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
             >
-              {isSignedIn ? (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>{submitting ? 'Menyimpan Pesanan...' : 'Konfirmasi & Buat Struk'}</span>
-                </>
-              ) : (
-                <>
-                  <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
-                    <GoogleIcon className="w-3.5 h-3.5" />
-                  </span>
-                  <span>Masuk dengan Google & Konfirmasi</span>
-                </>
-              )}
+              <CheckCircle2 className="w-5 h-5" />
+              <span>Konfirmasi & Buat Struk</span>
             </button>
-
-            {!isSignedIn ? (
-              <p className="text-[11px] text-center text-zinc-500">
-                Masuk dengan Google menyimpan struk digital dan riwayat sewa Anda secara aman.
-              </p>
-            ) : null}
 
             {/* Contact Help */}
             <div className="pt-2 border-t border-yama-border text-center space-y-2">

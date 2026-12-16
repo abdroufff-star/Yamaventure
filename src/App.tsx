@@ -1,24 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  User,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BellRing,
@@ -26,28 +6,25 @@ import {
   CloudSun,
   FileText,
   Instagram,
+  Lock,
+  LogOut,
   MessageCircle,
-  Receipt,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Tent,
 } from 'lucide-react';
 import {
-  ADMIN_EMAIL,
   ADMIN_WA_DISPLAY,
   ADMIN_WA_NUMBER,
   DEFAULT_EQUIPMENT_CATALOG,
   DEFAULT_STORE_SETTINGS,
   INSTAGRAM_URL,
   JATIM_MOUNTAINS,
+  STORAGE_KEYS,
+  createDemoCustomers,
+  createDemoOrders,
 } from './data/defaults';
-import {
-  OperationType,
-  auth,
-  db,
-  googleProvider,
-  handleFirestoreError,
-} from './firebase';
 import type {
   AppTab,
   CartEntry,
@@ -67,6 +44,7 @@ import {
   getDueStatus,
   getTodayStr,
 } from './utils/helpers';
+import { AdminPasswordModal } from './components/AdminPasswordModal';
 import { AdminSection } from './components/AdminSection';
 import { BrandLogo } from './components/BrandArtwork';
 import { CartDrawer, type CheckoutPayload } from './components/CartDrawer';
@@ -79,49 +57,68 @@ import {
   ReceiptModal,
   WaEditModal,
 } from './components/Modals';
-import { GoogleAuthModal, GoogleIcon } from './components/GoogleAuthModal';
-import { MyOrdersSection } from './components/MyOrdersSection';
 import { RekapSection } from './components/RekapSection';
 import { TransactionsSection } from './components/TransactionsSection';
 import { WeatherSection } from './components/WeatherSection';
 
+function loadStoredJson<T>(key: string, fallback: () => T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback();
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback();
+  }
+}
+
 export default function App() {
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  // Password-based Admin auth state
   const [isAdmin, setIsAdmin] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
+  const [hasAdminPassword, setHasAdminPassword] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEYS.adminPass));
+    } catch {
+      return false;
+    }
+  });
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminModalError, setAdminModalError] = useState('');
+  const [pendingAdminTab, setPendingAdminTab] = useState<AppTab>('admin');
 
   // Navigation & storefront filters
   const [activeTab, setActiveTab] = useState<AppTab>('katalog');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | EquipmentCategory>('Semua');
 
-  // Firestore data
-  const [firestoreItems, setFirestoreItems] = useState<EquipmentItem[]>([]);
-  const [equipmentLoaded, setEquipmentLoaded] = useState(false);
-  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
-  const [orders, setOrders] = useState<RentalOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
-  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  // Local persisted application state
+  const [items, setItems] = useState<EquipmentItem[]>(() =>
+    loadStoredJson<EquipmentItem[]>(STORAGE_KEYS.items, () =>
+      DEFAULT_EQUIPMENT_CATALOG.map((item) => ({ ...item }))
+    )
+  );
+  const [orders, setOrders] = useState<RentalOrder[]>(() =>
+    loadStoredJson<RentalOrder[]>(STORAGE_KEYS.orders, createDemoOrders)
+  );
+  const [customers, setCustomers] = useState<CustomerRecord[]>(() =>
+    loadStoredJson<CustomerRecord[]>(STORAGE_KEYS.customers, createDemoCustomers)
+  );
+  const [settings, setSettings] = useState<StoreSettings>(() =>
+    loadStoredJson<StoreSettings>(STORAGE_KEYS.settings, () => ({
+      ...DEFAULT_STORE_SETTINGS,
+      banks: DEFAULT_STORE_SETTINGS.banks.map((b) => ({ ...b })),
+    }))
+  );
 
   // Cart & UI state
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [submittingOrder, setSubmittingOrder] = useState(false);
-  const [seedingCatalog, setSeedingCatalog] = useState(false);
 
   // Modals
   const [pricelistOpen, setPricelistOpen] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<RentalOrder | null>(null);
   const [collateralOrder, setCollateralOrder] = useState<RentalOrder | null>(null);
-  const [collateralPhotoData, setCollateralPhotoData] = useState<string | null>(null);
-  const [collateralLoading, setCollateralLoading] = useState(false);
   const [waEditOrder, setWaEditOrder] = useState<RentalOrder | null>(null);
   const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
-  const [savingItemEdit, setSavingItemEdit] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
@@ -145,194 +142,40 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(''), 3000);
   }, []);
 
-  // Derived catalog: live Firestore items if seeded, otherwise official 19-item Yamaventure defaults
-  const isCatalogSeeded = firestoreItems.length > 0;
-  const items = useMemo(
-    () => (isCatalogSeeded ? firestoreItems : DEFAULT_EQUIPMENT_CATALOG),
-    [isCatalogSeeded, firestoreItems]
-  );
-
-  // ==================== 1. FIREBASE AUTH + ADMIN CHECK ====================
+  // ==================== 1. LOCAL STORAGE SYNC ====================
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      if (currentUser && currentUser.emailVerified) {
-        if ((currentUser.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-          setIsAdmin(true);
-        } else {
-          try {
-            const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
-            setIsAdmin(adminSnap.exists());
-          } catch {
-            setIsAdmin(false);
-          }
-        }
-      } else {
-        setIsAdmin(false);
-      }
-      setAuthReady(true);
-    });
-    return unsubscribe;
-  }, []);
-
-  // ==================== 2. PUBLIC FIRESTORE SUBSCRIPTIONS ====================
-  useEffect(() => {
-    const eqQuery = query(collection(db, 'equipment'), limit(100));
-    const unsubEq = onSnapshot(
-      eqQuery,
-      (snap) => {
-        const list: EquipmentItem[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            name: String(data.name || ''),
-            category: (data.category as EquipmentCategory) || 'Perlengkapan',
-            price: Number(data.price || 0),
-            stock: Number(data.stock || 0),
-            image: String(data.image || ''),
-            createdAt: data.createdAt || null,
-            updatedAt: data.updatedAt || null,
-            isDefaultSeed: false,
-          };
-        });
-        // Keep stable category & price order matching pricelist
-        const catRank: Record<EquipmentCategory, number> = { Tenda: 0, Tas: 1, Perlengkapan: 2 };
-        list.sort((a, b) => {
-          const catDiff = (catRank[a.category] ?? 9) - (catRank[b.category] ?? 9);
-          return catDiff !== 0 ? catDiff : b.price - a.price;
-        });
-        setFirestoreItems(list);
-        setEquipmentLoaded(true);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'equipment');
-      }
-    );
-
-    const unsubSettings = onSnapshot(
-      doc(db, 'settings', 'store'),
-      (snap) => {
-        if (snap.exists()) {
-          const d = snap.data();
-          setSettings({
-            discountEnabled: Boolean(d.discountEnabled),
-            discountPercent: Number(d.discountPercent ?? 10),
-            discountMinDays: Number(d.discountMinDays ?? 3),
-            discountMinSubtotal: Number(d.discountMinSubtotal ?? 0),
-            banks: Array.isArray(d.banks) ? d.banks : DEFAULT_STORE_SETTINGS.banks,
-            qrisPayload: String(d.qrisPayload || DEFAULT_STORE_SETTINGS.qrisPayload),
-            customLogo: String(d.customLogo || ''),
-            updatedAt: d.updatedAt || null,
-          });
-        }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.GET, 'settings/store');
-      }
-    );
-
-    return () => {
-      unsubEq();
-      unsubSettings();
-    };
-  }, []);
-
-  // ==================== 3. AUTH-GATED ORDERS & CUSTOMERS ====================
-  const uid = user?.uid ?? null;
-  const emailVerified = Boolean(user?.emailVerified);
-
-  useEffect(() => {
-    if (!authReady || !uid || !emailVerified) {
-      setOrders([]);
-      setCustomers([]);
-      setOrdersLoading(false);
-      return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(items));
+    } catch {
+      showToast('Penyimpanan browser penuh. Kurangi ukuran foto barang.');
     }
+  }, [items, showToast]);
 
-    setOrdersLoading(true);
-    const ordersQuery = isAdmin
-      ? query(collection(db, 'orders'), limit(150))
-      : query(collection(db, 'orders'), where('ownerId', '==', uid), limit(50));
-
-    const unsubOrders = onSnapshot(
-      ordersQuery,
-      (snap) => {
-        const list: RentalOrder[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            ownerId: String(data.ownerId || ''),
-            bookingCode: String(data.bookingCode || ''),
-            customerName: String(data.customerName || ''),
-            customerWa: String(data.customerWa || ''),
-            startDate: String(data.startDate || ''),
-            endDate: String(data.endDate || ''),
-            days: Number(data.days || 1),
-            items: Array.isArray(data.items) ? (data.items as OrderItem[]) : [],
-            subtotal: Number(data.subtotal || 0),
-            discount: Number(data.discount || 0),
-            discountPercent: Number(data.discountPercent || 0),
-            total: Number(data.total || 0),
-            paymentMethod: data.paymentMethod || 'Tunai',
-            bankSummary: String(data.bankSummary || ''),
-            collateralType: data.collateralType || 'e-KTP',
-            hasCollateralPhoto: Boolean(data.hasCollateralPhoto),
-            status: data.status === 'Selesai' ? 'Selesai' : 'Aktif',
-            lastWaReminder: String(data.lastWaReminder || ''),
-            createdAt: data.createdAt || null,
-            updatedAt: data.updatedAt || null,
-          };
-        });
-        list.sort((a, b) => {
-          const ta = a.createdAt?.toMillis?.() ?? 0;
-          const tb = b.createdAt?.toMillis?.() ?? 0;
-          return tb - ta;
-        });
-        setOrders(list);
-        setOrdersLoading(false);
-      },
-      (error) => {
-        setOrdersLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'orders');
-      }
-    );
-
-    let unsubCustomers = () => {};
-    if (isAdmin) {
-      const custQuery = query(collection(db, 'customers'), limit(150));
-      unsubCustomers = onSnapshot(
-        custQuery,
-        (snap) => {
-          const list: CustomerRecord[] = snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              name: String(data.name || ''),
-              wa: String(data.wa || ''),
-              collateralType: (data.collateralType as CollateralType) || 'e-KTP',
-              totalRentals: Number(data.totalRentals || 1),
-              createdAt: data.createdAt || null,
-              updatedAt: data.updatedAt || null,
-            };
-          });
-          list.sort((a, b) => (b.totalRentals || 0) - (a.totalRentals || 0));
-          setCustomers(list);
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'customers');
-        }
-      );
-    } else {
-      setCustomers([]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+    } catch {
+      showToast('Penyimpanan transaksi penuh. Pertimbangkan mereset data lama.');
     }
+  }, [orders, showToast]);
 
-    return () => {
-      unsubOrders();
-      unsubCustomers();
-    };
-  }, [authReady, uid, emailVerified, isAdmin]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(customers));
+    } catch {
+      // Ignore quota errors on customer list
+    }
+  }, [customers]);
 
-  // ==================== 4. WEATHER FETCHER ====================
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+    } catch {
+      showToast('Gagal menyimpan pengaturan ke penyimpanan browser.');
+    }
+  }, [settings, showToast]);
+
+  // ==================== 2. WEATHER FETCHER ====================
   const fetchWeather = useCallback(
     async (withToast = false) => {
       setWeatherLoading(true);
@@ -355,8 +198,12 @@ export default function App() {
               wind: Math.round(data.current.wind_speed_10m),
               code: data.current.weather_code,
               rainProb: data.daily.precipitation_probability_max?.[0] ?? 0,
-              tempMin: Math.round(data.daily.temperature_2m_min?.[0] ?? data.current.temperature_2m - 4),
-              tempMax: Math.round(data.daily.temperature_2m_max?.[0] ?? data.current.temperature_2m + 4),
+              tempMin: Math.round(
+                data.daily.temperature_2m_min?.[0] ?? data.current.temperature_2m - 4
+              ),
+              tempMax: Math.round(
+                data.daily.temperature_2m_max?.[0] ?? data.current.temperature_2m + 4
+              ),
               forecast: [1, 2, 3].map((dIdx) => ({
                 date: data.daily.time?.[dIdx] || getTodayStr(dIdx),
                 code: data.daily.weather_code?.[dIdx] ?? 1,
@@ -413,58 +260,94 @@ export default function App() {
     }
   }, [activeTab, weatherLoaded, weatherLoading, fetchWeather]);
 
-  // ==================== 5. AUTH HANDLERS ====================
-  const handleGoogleSignIn = async (): Promise<boolean> => {
-    setAuthLoading(true);
-    setAuthError('');
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (cred.user) {
-        const emailLower = (cred.user.email || '').toLowerCase();
-        const adminAccount = emailLower === ADMIN_EMAIL.toLowerCase();
-        setAuthModalOpen(false);
-        showToast(
-          adminAccount
-            ? `Masuk sebagai Admin (${cred.user.email}).`
-            : `Masuk sebagai ${cred.user.displayName || cred.user.email || 'Pengguna Google'}.`
-        );
-        return true;
-      }
-      return false;
-    } catch (err: unknown) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      let msg = 'Login Google gagal. Silakan coba lagi.';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        msg = 'Jendela login Google ditutup sebelum selesai. Klik lagi untuk masuk.';
-      } else if (code === 'auth/popup-blocked') {
-        msg = 'Popup login diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.';
-      } else if (code === 'auth/unauthorized-domain') {
-        msg = 'Domain ini belum terdaftar di Firebase Authorized Domains.';
-      } else if (code === 'auth/network-request-failed') {
-        msg = 'Koneksi internet bermasalah. Periksa jaringan Anda lalu coba lagi.';
-      }
-      setAuthError(msg);
-      showToast(msg);
-      return false;
-    } finally {
-      setAuthLoading(false);
-    }
+  // ==================== 3. ADMIN PASSWORD AUTH HANDLERS ====================
+  const openAdminLogin = (targetTab: AppTab = 'admin') => {
+    setPendingAdminTab(targetTab);
+    setAdminModalError('');
+    setAdminModalOpen(true);
   };
 
-  const handleSignOut = async () => {
+  const handleAdminPasswordSubmit = (password: string, confirmPassword?: string) => {
+    const trimmed = password.trim();
+    if (trimmed.length < 4) {
+      setAdminModalError('Password minimal 4 karakter.');
+      return;
+    }
+
+    if (!hasAdminPassword) {
+      if (trimmed !== (confirmPassword || '').trim()) {
+        setAdminModalError('Konfirmasi password tidak cocok.');
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.adminPass, trimmed);
+      } catch {
+        setAdminModalError('Gagal menyimpan password di browser.');
+        return;
+      }
+      setHasAdminPassword(true);
+      setIsAdmin(true);
+      setAdminModalOpen(false);
+      setAdminModalError('');
+      setActiveTab(pendingAdminTab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Password Admin berhasil dibuat. Mode Admin aktif.');
+      return;
+    }
+
+    let storedPass = '';
     try {
-      await signOut(auth);
-      setActiveTab('katalog');
-      showToast('Berhasil keluar dari akun Google.');
+      storedPass = localStorage.getItem(STORAGE_KEYS.adminPass) || '';
     } catch {
-      showToast('Gagal keluar dari akun.');
+      storedPass = '';
+    }
+
+    if (trimmed === storedPass) {
+      setIsAdmin(true);
+      setAdminModalOpen(false);
+      setAdminModalError('');
+      setActiveTab(pendingAdminTab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Berhasil masuk ke Mode Admin.');
+    } else {
+      setAdminModalError('Password Admin salah. Silakan coba lagi.');
     }
   };
 
-  // ==================== 6. CART HANDLERS ====================
+  const handleChangePassword = (oldPass: string, newPass: string): boolean => {
+    let storedPass = '';
+    try {
+      storedPass = localStorage.getItem(STORAGE_KEYS.adminPass) || '';
+    } catch {
+      storedPass = '';
+    }
+    if (oldPass.trim() !== storedPass) {
+      showToast('Password lama tidak sesuai.');
+      return false;
+    }
+    if (newPass.trim().length < 4) {
+      showToast('Password baru minimal 4 karakter.');
+      return false;
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.adminPass, newPass.trim());
+      setHasAdminPassword(true);
+      showToast('Password Mode Admin berhasil diperbarui.');
+      return true;
+    } catch {
+      showToast('Gagal menyimpan password baru.');
+      return false;
+    }
+  };
+
+  const handleLogoutAdmin = () => {
+    setIsAdmin(false);
+    setActiveTab('katalog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Keluar dari Mode Admin.');
+  };
+
+  // ==================== 4. CART HANDLERS ====================
   const handleAddToCart = (itemId: string) => {
     const item = items.find((i) => i.id === itemId);
     if (!item || item.stock <= 0) {
@@ -504,53 +387,37 @@ export default function App() {
     setCart((prev) => prev.filter((c) => c.itemId !== itemId));
   };
 
-  // ==================== 7. FIRESTORE WRITE ACTIONS ====================
-  const upsertCustomerRecord = async (
-    name: string,
-    wa: string,
-    collateralType: CollateralType
-  ) => {
-    if (!isAdmin) return;
-    const normWa = formatWaNumber(wa);
-    const existing = customers.find((c) => formatWaNumber(c.wa) === normWa);
-    if (existing) {
-      const path = `customers/${existing.id}`;
-      try {
-        await updateDoc(doc(db, 'customers', existing.id), {
-          name,
-          wa,
-          collateralType,
-          totalRentals: Math.min(10000, (existing.totalRentals || 0) + 1),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
-    } else {
-      const custId = `cust-${Date.now()}`;
-      const path = `customers/${custId}`;
-      try {
-        await setDoc(doc(db, 'customers', custId), {
+  // ==================== 5. ORDER & CUSTOMER HANDLERS ====================
+  const upsertCustomerRecord = useCallback(
+    (name: string, wa: string, collateralType: CollateralType) => {
+      const normWa = formatWaNumber(wa);
+      setCustomers((prev) => {
+        const idx = prev.findIndex((c) => formatWaNumber(c.wa) === normWa);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = {
+            ...updated[idx],
+            name,
+            wa,
+            collateralType,
+            totalRentals: Math.min(10000, (updated[idx].totalRentals || 0) + 1),
+          };
+          return updated.sort((a, b) => (b.totalRentals || 0) - (a.totalRentals || 0));
+        }
+        const next: CustomerRecord = {
+          id: `cust-${Date.now()}`,
           name,
           wa,
           collateralType,
           totalRentals: 1,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
-      }
-    }
-  };
+        };
+        return [next, ...prev];
+      });
+    },
+    []
+  );
 
-  const handleSubmitOrder = async (payload: CheckoutPayload): Promise<boolean> => {
-    const currentUser = auth.currentUser;
-    if (!currentUser || !currentUser.emailVerified) {
-      showToast('Silakan masuk dengan Google terlebih dahulu.');
-      return false;
-    }
-
+  const handleSubmitOrder = (payload: CheckoutPayload): boolean => {
     // Validate stock
     for (const entry of cart) {
       const item = items.find((i) => i.id === entry.itemId);
@@ -560,235 +427,114 @@ export default function App() {
       }
     }
 
-    setSubmittingOrder(true);
-    try {
-      const orderItems: OrderItem[] = cart
-        .map((entry) => {
-          const item = items.find((i) => i.id === entry.itemId);
-          if (!item) return null;
-          return {
-            itemId: item.id,
-            name: item.name,
-            category: item.category,
-            price: item.price,
-            qty: entry.qty,
-          };
-        })
-        .filter((x): x is OrderItem => x !== null);
+    const orderItems: OrderItem[] = cart
+      .map((entry) => {
+        const item = items.find((i) => i.id === entry.itemId);
+        if (!item) return null;
+        return {
+          itemId: item.id,
+          name: item.name,
+          category: item.category,
+          price: item.price,
+          qty: entry.qty,
+        };
+      })
+      .filter((x): x is OrderItem => x !== null);
 
-      const orderId = `ord-${Date.now()}`;
-      const bookingCode = `YMV-${Math.floor(1000 + Math.random() * 9000)}`;
-      const hasCollateralPhoto = Boolean(payload.collateralPhoto);
+    const orderId = `ord-${Date.now()}`;
+    const bookingCode = `YMV-${Math.floor(1000 + Math.random() * 9000)}`;
+    const hasCollateralPhoto = Boolean(payload.collateralPhoto);
 
-      const orderDocData = {
-        ownerId: currentUser.uid,
-        bookingCode,
-        customerName: payload.customerName,
-        customerWa: payload.customerWa,
-        startDate: payload.startDate,
-        endDate: payload.endDate,
-        days: payload.days,
-        items: orderItems,
-        subtotal: payload.subtotal,
-        discount: payload.discount,
-        discountPercent: payload.discountPercent,
-        total: payload.total,
-        paymentMethod: payload.paymentMethod,
-        bankSummary: payload.bankSummary,
-        collateralType: payload.collateralType,
-        hasCollateralPhoto,
-        status: 'Aktif' as const,
-        lastWaReminder: '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
+    const newOrder: RentalOrder = {
+      id: orderId,
+      bookingCode,
+      customerName: payload.customerName,
+      customerWa: payload.customerWa,
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      days: payload.days,
+      items: orderItems,
+      subtotal: payload.subtotal,
+      discount: payload.discount,
+      discountPercent: payload.discountPercent,
+      total: payload.total,
+      paymentMethod: payload.paymentMethod,
+      bankSummary: payload.bankSummary,
+      collateralType: payload.collateralType,
+      collateralPhoto: payload.collateralPhoto || '',
+      hasCollateralPhoto,
+      status: 'Aktif',
+      lastWaReminder: '',
+      createdAt: new Date().toISOString(),
+    };
 
-      try {
-        await setDoc(doc(db, 'orders', orderId), orderDocData);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
-      }
+    // Deduct stock
+    setItems((prev) =>
+      prev.map((item) => {
+        const entry = cart.find((c) => c.itemId === item.id);
+        if (!entry) return item;
+        return { ...item, stock: Math.max(0, item.stock - entry.qty) };
+      })
+    );
 
-      // Save collateral photo into isolated subcollection after parent order exists
-      if (hasCollateralPhoto) {
-        const colPath = `orders/${orderId}/collateral/photo`;
-        try {
-          await setDoc(doc(db, 'orders', orderId, 'collateral', 'photo'), {
-            ownerId: currentUser.uid,
-            photoData: payload.collateralPhoto,
-            createdAt: serverTimestamp(),
-          });
-        } catch (error) {
-          handleFirestoreError(error, OperationType.CREATE, colPath);
-        }
-      }
+    setOrders((prev) => [newOrder, ...prev]);
 
-      // Decrement live stock for Firestore-backed catalog items
-      if (isCatalogSeeded) {
-        for (const entry of cart) {
-          const item = firestoreItems.find((i) => i.id === entry.itemId);
-          if (item && entry.qty > 0 && entry.qty <= 20) {
-            const nextStock = Math.max(0, item.stock - entry.qty);
-            if (nextStock < item.stock) {
-              try {
-                await updateDoc(doc(db, 'equipment', item.id), {
-                  stock: nextStock,
-                  updatedAt: serverTimestamp(),
-                });
-              } catch (error) {
-                handleFirestoreError(error, OperationType.UPDATE, `equipment/${item.id}`);
-              }
-            }
-          }
-        }
-      }
-
-      if (payload.saveToCustomerBook && isAdmin) {
-        await upsertCustomerRecord(
-          payload.customerName,
-          payload.customerWa,
-          payload.collateralType
-        );
-      }
-
-      const localReceiptOrder: RentalOrder = {
-        id: orderId,
-        ...orderDocData,
-        createdAt: null,
-        updatedAt: null,
-      };
-
-      setCart([]);
-      setCartOpen(false);
-      setReceiptOrder(localReceiptOrder);
-      showToast(`Transaksi ${bookingCode} berhasil dibuat.`);
-      return true;
-    } finally {
-      setSubmittingOrder(false);
+    if (payload.saveToCustomerBook) {
+      upsertCustomerRecord(payload.customerName, payload.customerWa, payload.collateralType);
     }
+
+    setCart([]);
+    setCartOpen(false);
+    setReceiptOrder(newOrder);
+    showToast(`Transaksi ${bookingCode} berhasil dibuat.`);
+    return true;
   };
 
-  const handleOpenCollateral = async (tx: RentalOrder) => {
-    setCollateralOrder(tx);
-    setCollateralPhotoData(null);
-    setCollateralLoading(true);
-    const path = `orders/${tx.id}/collateral/photo`;
-    try {
-      const snap = await getDoc(doc(db, 'orders', tx.id, 'collateral', 'photo'));
-      if (snap.exists()) {
-        setCollateralPhotoData(String(snap.data().photoData || ''));
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, path);
-    } finally {
-      setCollateralLoading(false);
-    }
-  };
-
-  const handleRecordWaReminder = async (tx: RentalOrder) => {
-    if (!isAdmin) return;
+  const handleRecordWaReminder = (tx: RentalOrder) => {
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
-    try {
-      await updateDoc(doc(db, 'orders', tx.id), {
-        lastWaReminder: timeStr,
-        updatedAt: serverTimestamp(),
-      });
-      showToast(`Pengingat WA untuk ${tx.customerName} dicatat.`);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `orders/${tx.id}`);
-    }
+    setOrders((prev) =>
+      prev.map((o) => (o.id === tx.id ? { ...o, lastWaReminder: timeStr } : o))
+    );
+    showToast(`Pengingat WA untuk ${tx.customerName} dicatat.`);
   };
 
-  const handleCompleteOrder = async (tx: RentalOrder) => {
-    if (!isAdmin || tx.status === 'Selesai') return;
-    try {
-      await updateDoc(doc(db, 'orders', tx.id), {
-        status: 'Selesai',
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `orders/${tx.id}`);
-    }
-
-    // Restore stock for Firestore-backed items
-    if (isCatalogSeeded) {
-      for (const oi of tx.items) {
-        const eq = firestoreItems.find((i) => i.id === oi.itemId);
-        if (eq) {
-          try {
-            await updateDoc(doc(db, 'equipment', eq.id), {
-              stock: Math.min(1000, eq.stock + oi.qty),
-              updatedAt: serverTimestamp(),
-            });
-          } catch (error) {
-            handleFirestoreError(error, OperationType.UPDATE, `equipment/${eq.id}`);
-          }
-        }
-      }
-    }
+  const handleCompleteOrder = (tx: RentalOrder) => {
+    if (tx.status === 'Selesai') return;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === tx.id ? { ...o, status: 'Selesai' } : o))
+    );
+    setItems((prev) =>
+      prev.map((eq) => {
+        const rented = tx.items.find((oi) => oi.itemId === eq.id);
+        if (!rented) return eq;
+        return { ...eq, stock: Math.min(1000, eq.stock + rented.qty) };
+      })
+    );
     showToast(`Transaksi ${tx.bookingCode} selesai & stok dikembalikan.`);
   };
 
-  // ==================== 8. ADMIN CATALOG & SETTINGS ACTIONS ====================
-  const handleSeedOfficialCatalog = async () => {
-    if (!isAdmin) return;
-    setSeedingCatalog(true);
-    try {
-      const batch = writeBatch(db);
-      for (const item of DEFAULT_EQUIPMENT_CATALOG) {
-        const ref = doc(db, 'equipment', item.id);
-        const alreadyExists = firestoreItems.some((f) => f.id === item.id);
-        if (!alreadyExists) {
-          batch.set(ref, {
-            name: item.name,
-            category: item.category,
-            price: item.price,
-            stock: item.stock,
-            image: '',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-      batch.set(doc(db, 'settings', 'store'), {
-        discountEnabled: settings.discountEnabled,
-        discountPercent: settings.discountPercent,
-        discountMinDays: settings.discountMinDays,
-        discountMinSubtotal: settings.discountMinSubtotal,
-        banks: settings.banks,
-        qrisPayload: settings.qrisPayload,
-        customLogo: settings.customLogo,
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-      showToast('19 peralatan resmi Yamaventure & pengaturan toko berhasil disinkronkan.');
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'equipment');
-    } finally {
-      setSeedingCatalog(false);
-    }
-  };
-
-  const handleAddItem = async (newItem: {
+  // ==================== 6. ADMIN INVENTORY & SETTINGS HANDLERS ====================
+  const handleAddItem = (newItem: {
     name: string;
     category: EquipmentCategory;
     price: number;
     stock: number;
     image: string;
   }) => {
-    if (!isAdmin) return;
-    const itemId = `item-${Date.now()}`;
-    try {
-      await setDoc(doc(db, 'equipment', itemId), {
-        ...newItem,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+    const created: EquipmentItem = {
+      id: `item-${Date.now()}`,
+      ...newItem,
+    };
+    setItems((prev) => {
+      const next = [...prev, created];
+      const catRank: Record<EquipmentCategory, number> = { Tenda: 0, Tas: 1, Perlengkapan: 2 };
+      return next.sort((a, b) => {
+        const catDiff = (catRank[a.category] ?? 9) - (catRank[b.category] ?? 9);
+        return catDiff !== 0 ? catDiff : b.price - a.price;
       });
-      showToast(`${newItem.name} ditambahkan ke katalog.`);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `equipment/${itemId}`);
-    }
+    });
+    showToast(`${newItem.name} ditambahkan ke katalog.`);
   };
 
   const handleSaveEditItem = async (
@@ -801,71 +547,36 @@ export default function App() {
       image: string;
     }
   ) => {
-    if (!isAdmin) return;
-    setSavingItemEdit(true);
-    try {
-      if (item.isDefaultSeed) {
-        await setDoc(doc(db, 'equipment', item.id), {
-          ...updates,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await updateDoc(doc(db, 'equipment', item.id), {
-          ...updates,
-          updatedAt: serverTimestamp(),
-        });
-      }
-      setEditingItem(null);
-      showToast('Perubahan barang disimpan.');
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `equipment/${item.id}`);
-    } finally {
-      setSavingItemEdit(false);
-    }
+    setItems((prev) => prev.map((eq) => (eq.id === item.id ? { ...eq, ...updates } : eq)));
+    setEditingItem(null);
+    showToast('Perubahan barang disimpan.');
   };
 
-  const handleDeleteItem = async (item: EquipmentItem) => {
-    if (!isAdmin) return;
-    if (item.isDefaultSeed) {
-      showToast('Sinkronkan 19 alat ke database terlebih dahulu sebelum menghapus item bawaan.');
-      return;
-    }
-    try {
-      await deleteDoc(doc(db, 'equipment', item.id));
-      setCart((prev) => prev.filter((c) => c.itemId !== item.id));
-      showToast(`${item.name} dihapus dari katalog.`);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `equipment/${item.id}`);
-    }
+  const handleDeleteItem = (item: EquipmentItem) => {
+    setItems((prev) => prev.filter((eq) => eq.id !== item.id));
+    setCart((prev) => prev.filter((c) => c.itemId !== item.id));
+    showToast(`${item.name} dihapus dari katalog.`);
   };
 
-  const handleSaveSettings = async (nextSettings: StoreSettings) => {
-    if (!isAdmin) return;
-    try {
-      await setDoc(doc(db, 'settings', 'store'), {
-        discountEnabled: nextSettings.discountEnabled,
-        discountPercent: nextSettings.discountPercent,
-        discountMinDays: nextSettings.discountMinDays,
-        discountMinSubtotal: nextSettings.discountMinSubtotal,
-        banks: nextSettings.banks,
-        qrisPayload: nextSettings.qrisPayload,
-        customLogo: nextSettings.customLogo,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'settings/store');
-    }
+  const handleSaveSettings = (nextSettings: StoreSettings) => {
+    setSettings(nextSettings);
   };
 
-  const handleDeleteCustomer = async (cust: CustomerRecord) => {
-    if (!isAdmin) return;
-    try {
-      await deleteDoc(doc(db, 'customers', cust.id));
-      showToast(`Kontak ${cust.name} dihapus.`);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `customers/${cust.id}`);
-    }
+  const handleDeleteCustomer = (cust: CustomerRecord) => {
+    setCustomers((prev) => prev.filter((c) => c.id !== cust.id));
+    showToast(`Kontak ${cust.name} dihapus.`);
+  };
+
+  const handleResetDemoData = () => {
+    setItems(DEFAULT_EQUIPMENT_CATALOG.map((item) => ({ ...item })));
+    setOrders(createDemoOrders());
+    setCustomers(createDemoCustomers());
+    setSettings({
+      ...DEFAULT_STORE_SETTINGS,
+      banks: DEFAULT_STORE_SETTINGS.banks.map((b) => ({ ...b })),
+    });
+    setCart([]);
+    showToast('Seluruh data berhasil direset ke data demo bawaan.');
   };
 
   // Counts
@@ -888,7 +599,6 @@ export default function App() {
   const navItems: Array<{ id: AppTab; label: string; count?: number }> = [
     { id: 'katalog', label: 'Katalog' },
     { id: 'cuaca', label: 'Cuaca Gunung' },
-    ...(user && !isAdmin ? [{ id: 'pesanan' as AppTab, label: 'Pesanan Saya' }] : []),
     ...(isAdmin
       ? [
           { id: 'transaksi' as AppTab, label: 'Transaksi', count: urgentDueCount },
@@ -942,45 +652,25 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Primary Action & Account */}
+          {/* Zone 3: Admin Password Access & Cart */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {user ? (
+            {isAdmin ? (
               <button
                 type="button"
-                onClick={() => {
-                  setAuthError('');
-                  setAuthModalOpen(true);
-                }}
-                title={user.email || 'Akun Google'}
-                className="text-xs font-medium text-zinc-200 hover:text-white px-2.5 py-1.5 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+                onClick={handleLogoutAdmin}
+                className="text-xs font-semibold text-zinc-200 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                {user.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || 'Akun Google'}
-                    referrerPolicy="no-referrer"
-                    className="w-6 h-6 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <span className="w-6 h-6 rounded-full bg-yama-orange text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                    {(user.displayName || user.email || 'G').charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <span className="hidden sm:inline max-w-[130px] truncate">
-                  {isAdmin ? 'Admin' : user.displayName?.split(' ')[0] || user.email?.split('@')[0]}
-                </span>
+                <LogOut className="w-3.5 h-3.5 text-yama-orange" />
+                <span className="hidden sm:inline">Keluar Admin</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  setAuthError('');
-                  setAuthModalOpen(true);
-                }}
-                className="text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+                onClick={() => openAdminLogin('admin')}
+                className="text-xs font-semibold text-zinc-200 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <GoogleIcon className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">Masuk Google</span>
+                <Lock className="w-3.5 h-3.5 text-yama-orange" />
+                <span className="hidden sm:inline">Admin</span>
               </button>
             )}
 
@@ -997,12 +687,34 @@ export default function App() {
         </div>
       </header>
 
+      {/* Active Admin Slim Bar */}
+      {isAdmin ? (
+        <div className="bg-zinc-900 text-zinc-200 border-b border-zinc-800 no-print">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-yama-orange shrink-0" />
+              <span className="truncate">
+                <strong className="text-white">Mode Admin Aktif</strong> — Akses penuh ke Transaksi,
+                Rekap Bulanan &amp; Inventaris
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogoutAdmin}
+              className="text-yama-orange hover:text-orange-300 font-semibold whitespace-nowrap shrink-0"
+            >
+              Keluar
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* ==================== MAIN VIEWPORT ==================== */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {activeTab === 'katalog' ? (
           <CatalogSection
             items={items}
-            loading={!equipmentLoaded}
+            loading={false}
             cart={cart}
             settings={settings}
             searchQuery={searchQuery}
@@ -1026,22 +738,13 @@ export default function App() {
           />
         ) : null}
 
-        {activeTab === 'pesanan' && user ? (
-          <MyOrdersSection
-            orders={orders}
-            loading={ordersLoading}
-            onOpenReceipt={(tx) => setReceiptOrder(tx)}
-            onGoCatalog={() => switchTab('katalog')}
-          />
-        ) : null}
-
         {activeTab === 'transaksi' && isAdmin ? (
           <TransactionsSection
             orders={orders}
-            loading={ordersLoading}
+            loading={false}
             onOpenReceipt={(tx) => setReceiptOrder(tx)}
-            onOpenCollateral={(tx) => void handleOpenCollateral(tx)}
-            onSendDirectWa={(tx) => void handleRecordWaReminder(tx)}
+            onOpenCollateral={(tx) => setCollateralOrder(tx)}
+            onSendDirectWa={handleRecordWaReminder}
             onOpenWaEdit={(tx) => setWaEditOrder(tx)}
             onRequestComplete={(tx) =>
               setConfirmState({
@@ -1050,7 +753,7 @@ export default function App() {
                 description: `Status transaksi ${tx.bookingCode} (${tx.customerName}) akan diubah menjadi Selesai dan stok peralatan akan dikembalikan otomatis.`,
                 onConfirm: () => {
                   setConfirmState((s) => ({ ...s, open: false }));
-                  void handleCompleteOrder(tx);
+                  handleCompleteOrder(tx);
                 },
               })
             }
@@ -1064,12 +767,21 @@ export default function App() {
         {activeTab === 'admin' && isAdmin ? (
           <AdminSection
             items={items}
-            isCatalogSeeded={isCatalogSeeded}
             orders={orders}
             customers={customers}
             settings={settings}
-            seeding={seedingCatalog}
-            onSeedOfficialCatalog={() => void handleSeedOfficialCatalog()}
+            onResetDemoData={() =>
+              setConfirmState({
+                open: true,
+                title: 'Reset Data ke Demo Bawaan?',
+                description:
+                  'Katalog 19 alat resmi, transaksi contoh, buku pelanggan, dan pengaturan toko akan dikembalikan ke awal. Password admin tetap tersimpan.',
+                onConfirm: () => {
+                  setConfirmState((s) => ({ ...s, open: false }));
+                  handleResetDemoData();
+                },
+              })
+            }
             onAddItem={handleAddItem}
             onEditItem={(item) => setEditingItem(item)}
             onDeleteItem={(item) =>
@@ -1079,13 +791,13 @@ export default function App() {
                 description: `Hapus ${item.name} secara permanen dari katalog Yamaventure?`,
                 onConfirm: () => {
                   setConfirmState((s) => ({ ...s, open: false }));
-                  void handleDeleteItem(item);
+                  handleDeleteItem(item);
                 },
               })
             }
             onSaveSettings={handleSaveSettings}
-            onAddCustomer={async ({ name, wa, collateralType }) => {
-              await upsertCustomerRecord(name, wa, collateralType);
+            onAddCustomer={({ name, wa, collateralType }) => {
+              upsertCustomerRecord(name, wa, collateralType);
               showToast(`Kontak ${name} disimpan ke Buku Pelanggan.`);
             }}
             onDeleteCustomer={(cust) =>
@@ -1095,10 +807,11 @@ export default function App() {
                 description: `Hapus ${cust.name} (${cust.wa}) dari Buku Pelanggan?`,
                 onConfirm: () => {
                   setConfirmState((s) => ({ ...s, open: false }));
-                  void handleDeleteCustomer(cust);
+                  handleDeleteCustomer(cust);
                 },
               })
             }
+            onChangePassword={handleChangePassword}
             onToast={showToast}
           />
         ) : null}
@@ -1109,7 +822,8 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-center sm:text-left">
           <div>
             <p className="text-white font-semibold">
-              YAMAVENTURE OUTDOOR <span className="text-zinc-500 font-normal">· Move and Explorer</span>
+              YAMAVENTURE OUTDOOR{' '}
+              <span className="text-zinc-500 font-normal">· Move and Explorer</span>
             </p>
             <p className="text-zinc-500 mt-0.5">
               Basecamp sewa peralatan outdoor terpercaya · Hubungi admin via WhatsApp atau Instagram.
@@ -1178,30 +892,14 @@ export default function App() {
                 <FileText className="w-4 h-4" />
                 <span>Harga</span>
               </button>
-              {user ? (
-                <button
-                  type="button"
-                  onClick={() => switchTab('pesanan')}
-                  className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-0.5 ${
-                    activeTab === 'pesanan' ? 'text-yama-orange' : 'text-zinc-400'
-                  }`}
-                >
-                  <Receipt className="w-4 h-4" />
-                  <span>Pesanan</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthError('');
-                    setAuthModalOpen(true);
-                  }}
-                  className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-400 flex flex-col items-center gap-0.5"
-                >
-                  <GoogleIcon className="w-4 h-4" />
-                  <span>Masuk</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => openAdminLogin('admin')}
+                className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-400 flex flex-col items-center gap-0.5"
+              >
+                <Lock className="w-4 h-4" />
+                <span>Admin</span>
+              </button>
             </>
           ) : (
             <>
@@ -1213,9 +911,7 @@ export default function App() {
                 }`}
               >
                 <BellRing className="w-4 h-4" />
-                <span>
-                  Transaksi{urgentDueCount > 0 ? ` (${urgentDueCount})` : ''}
-                </span>
+                <span>Transaksi{urgentDueCount > 0 ? ` (${urgentDueCount})` : ''}</span>
               </button>
               <button
                 type="button"
@@ -1249,14 +945,10 @@ export default function App() {
         items={items}
         settings={settings}
         customers={customers}
-        isSignedIn={Boolean(user && user.emailVerified)}
         isAdmin={isAdmin}
-        userDisplayName={user?.displayName}
-        submitting={submittingOrder}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateCartQty}
         onRemoveItem={handleRemoveCartItem}
-        onSignIn={handleGoogleSignIn}
         onSubmitOrder={handleSubmitOrder}
         onToast={showToast}
       />
@@ -1277,20 +969,17 @@ export default function App() {
 
       <CollateralLightboxModal
         order={collateralOrder}
-        photoData={collateralPhotoData}
-        loading={collateralLoading}
-        onClose={() => {
-          setCollateralOrder(null);
-          setCollateralPhotoData(null);
-        }}
+        photoData={collateralOrder?.collateralPhoto || null}
+        loading={false}
+        onClose={() => setCollateralOrder(null)}
       />
 
       <WaEditModal
         order={waEditOrder}
         initialMessage={waEditOrder ? buildWaReminderMessage(waEditOrder) : ''}
         onClose={() => setWaEditOrder(null)}
-        onSend={(tx) => {
-          void handleRecordWaReminder(tx);
+        onSend={(order) => {
+          handleRecordWaReminder(order);
           setWaEditOrder(null);
         }}
         onToast={showToast}
@@ -1298,7 +987,7 @@ export default function App() {
 
       <EditItemModal
         item={editingItem}
-        saving={savingItemEdit}
+        saving={false}
         onClose={() => setEditingItem(null)}
         onSave={handleSaveEditItem}
         onToast={showToast}
@@ -1312,25 +1001,20 @@ export default function App() {
         onConfirm={confirmState.onConfirm}
       />
 
-      <GoogleAuthModal
-        open={authModalOpen}
-        user={user}
-        isAdmin={isAdmin}
+      <AdminPasswordModal
+        open={adminModalOpen}
+        hasPassword={hasAdminPassword}
         customLogo={settings.customLogo}
-        loading={authLoading}
-        errorMessage={authError}
-        onClose={() => setAuthModalOpen(false)}
-        onGoogleSignIn={handleGoogleSignIn}
-        onSignOut={handleSignOut}
-        onOpenMyOrders={() => switchTab('pesanan')}
-        onOpenAdminPanel={() => switchTab('admin')}
+        errorMessage={adminModalError}
+        onClose={() => setAdminModalOpen(false)}
+        onSubmit={handleAdminPasswordSubmit}
       />
 
       {/* ==================== TOAST ==================== */}
       {toastMsg ? (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] sm:w-auto max-w-md bg-yama-dark text-white px-4 py-3 rounded-xl shadow-2xl border border-yama-orange/40 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 z-50 no-print"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-yama-dark text-white px-5 py-3 rounded-2xl shadow-2xl border border-zinc-700 text-xs sm:text-sm font-medium flex items-center gap-2.5 max-w-[92vw] no-print"
         >
           <CheckCircle className="w-4 h-4 text-yama-orange shrink-0" />
           <span>{toastMsg}</span>

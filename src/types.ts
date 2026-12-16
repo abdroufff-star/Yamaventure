@@ -1,10 +1,8 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export type EquipmentCategory = 'Tenda' | 'Tas' | 'Perlengkapan';
 export type PaymentMethod = 'Tunai' | 'Transfer' | 'QRIS';
 export type CollateralType = 'e-KTP' | 'SIM' | 'Kartu Pelajar / Mahasiswa' | 'STNK' | 'Lainnya';
 export type OrderStatus = 'Aktif' | 'Selesai';
-export type AppTab = 'katalog' | 'cuaca' | 'pesanan' | 'transaksi' | 'rekap' | 'admin';
+export type AppTab = 'katalog' | 'cuaca' | 'transaksi' | 'rekap' | 'admin';
 
 export interface EquipmentItem {
   id: string;
@@ -13,9 +11,6 @@ export interface EquipmentItem {
   price: number;
   stock: number;
   image: string;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
-  isDefaultSeed?: boolean;
 }
 
 export interface OrderItem {
@@ -28,8 +23,8 @@ export interface OrderItem {
 
 export interface RentalOrder {
   id: string;
-  ownerId: string;
   bookingCode: string;
+  createdAt: string;
   customerName: string;
   customerWa: string;
   startDate: string;
@@ -43,11 +38,10 @@ export interface RentalOrder {
   paymentMethod: PaymentMethod;
   bankSummary: string;
   collateralType: CollateralType;
+  collateralPhoto: string;
   hasCollateralPhoto: boolean;
   status: OrderStatus;
   lastWaReminder: string;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
 }
 
 export interface CustomerRecord {
@@ -56,8 +50,6 @@ export interface CustomerRecord {
   wa: string;
   collateralType: CollateralType;
   totalRentals: number;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
 }
 
 export interface BankAccount {
@@ -75,7 +67,6 @@ export interface StoreSettings {
   banks: BankAccount[];
   qrisPayload: string;
   customLogo: string;
-  updatedAt?: Timestamp | null;
 }
 
 export interface CartEntry {
