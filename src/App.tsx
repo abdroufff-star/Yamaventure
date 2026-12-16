@@ -26,12 +26,9 @@ import {
   CloudSun,
   FileText,
   Instagram,
-  LogIn,
-  LogOut,
   MessageCircle,
   Receipt,
   Settings,
-  ShieldCheck,
   ShoppingBag,
   Tent,
 } from 'lucide-react';
@@ -82,6 +79,7 @@ import {
   ReceiptModal,
   WaEditModal,
 } from './components/Modals';
+import { GoogleAuthModal, GoogleIcon } from './components/GoogleAuthModal';
 import { MyOrdersSection } from './components/MyOrdersSection';
 import { RekapSection } from './components/RekapSection';
 import { TransactionsSection } from './components/TransactionsSection';
@@ -92,6 +90,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   // Navigation & storefront filters
   const [activeTab, setActiveTab] = useState<AppTab>('katalog');
@@ -156,7 +157,7 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser && currentUser.emailVerified) {
-        if (currentUser.email === ADMIN_EMAIL) {
+        if ((currentUser.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
           setIsAdmin(true);
         } else {
           try {
@@ -414,21 +415,42 @@ export default function App() {
 
   // ==================== 5. AUTH HANDLERS ====================
   const handleGoogleSignIn = async (): Promise<boolean> => {
+    setAuthLoading(true);
+    setAuthError('');
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       if (cred.user) {
-        const adminAccount = cred.user.email === ADMIN_EMAIL;
+        const emailLower = (cred.user.email || '').toLowerCase();
+        const adminAccount = emailLower === ADMIN_EMAIL.toLowerCase();
+        setAuthModalOpen(false);
         showToast(
           adminAccount
-            ? 'Masuk sebagai Admin Yamaventure.'
-            : `Selamat datang, ${cred.user.displayName || 'Penjelajah'}!`
+            ? `Masuk sebagai Admin (${cred.user.email}).`
+            : `Masuk sebagai ${cred.user.displayName || cred.user.email || 'Pengguna Google'}.`
         );
         return true;
       }
       return false;
-    } catch {
-      showToast('Login Google dibatalkan atau gagal.');
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      let msg = 'Login Google gagal. Silakan coba lagi.';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        msg = 'Jendela login Google ditutup sebelum selesai. Klik lagi untuk masuk.';
+      } else if (code === 'auth/popup-blocked') {
+        msg = 'Popup login diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.';
+      } else if (code === 'auth/unauthorized-domain') {
+        msg = 'Domain ini belum terdaftar di Firebase Authorized Domains.';
+      } else if (code === 'auth/network-request-failed') {
+        msg = 'Koneksi internet bermasalah. Periksa jaringan Anda lalu coba lagi.';
+      }
+      setAuthError(msg);
+      showToast(msg);
       return false;
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -436,7 +458,7 @@ export default function App() {
     try {
       await signOut(auth);
       setActiveTab('katalog');
-      showToast('Berhasil keluar dari akun.');
+      showToast('Berhasil keluar dari akun Google.');
     } catch {
       showToast('Gagal keluar dari akun.');
     }
@@ -925,25 +947,40 @@ export default function App() {
             {user ? (
               <button
                 type="button"
-                onClick={handleSignOut}
-                title={`Keluar (${user.email || ''})`}
-                className="text-xs font-medium text-zinc-300 hover:text-white px-3 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                onClick={() => {
+                  setAuthError('');
+                  setAuthModalOpen(true);
+                }}
+                title={user.email || 'Akun Google'}
+                className="text-xs font-medium text-zinc-200 hover:text-white px-2.5 py-1.5 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
               >
-                {isAdmin ? (
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || 'Akun Google'}
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-full object-cover shrink-0"
+                  />
                 ) : (
-                  <LogOut className="w-4 h-4 text-zinc-400" />
+                  <span className="w-6 h-6 rounded-full bg-yama-orange text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {(user.displayName || user.email || 'G').charAt(0).toUpperCase()}
+                  </span>
                 )}
-                <span className="hidden sm:inline">{isAdmin ? 'Admin · Keluar' : 'Keluar'}</span>
+                <span className="hidden sm:inline max-w-[130px] truncate">
+                  {isAdmin ? 'Admin' : user.displayName?.split(' ')[0] || user.email?.split('@')[0]}
+                </span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={handleGoogleSignIn}
-                className="text-xs font-medium text-zinc-300 hover:text-white px-3 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                onClick={() => {
+                  setAuthError('');
+                  setAuthModalOpen(true);
+                }}
+                className="text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-4 h-4 text-yama-orange" />
-                <span className="hidden sm:inline">Masuk</span>
+                <GoogleIcon className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Masuk Google</span>
               </button>
             )}
 
@@ -1155,10 +1192,13 @@ export default function App() {
               ) : (
                 <button
                   type="button"
-                  onClick={handleGoogleSignIn}
+                  onClick={() => {
+                    setAuthError('');
+                    setAuthModalOpen(true);
+                  }}
                   className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-400 flex flex-col items-center gap-0.5"
                 >
-                  <LogIn className="w-4 h-4 text-yama-orange" />
+                  <GoogleIcon className="w-4 h-4" />
                   <span>Masuk</span>
                 </button>
               )}
@@ -1270,6 +1310,20 @@ export default function App() {
         description={confirmState.description}
         onCancel={() => setConfirmState((s) => ({ ...s, open: false }))}
         onConfirm={confirmState.onConfirm}
+      />
+
+      <GoogleAuthModal
+        open={authModalOpen}
+        user={user}
+        isAdmin={isAdmin}
+        customLogo={settings.customLogo}
+        loading={authLoading}
+        errorMessage={authError}
+        onClose={() => setAuthModalOpen(false)}
+        onGoogleSignIn={handleGoogleSignIn}
+        onSignOut={handleSignOut}
+        onOpenMyOrders={() => switchTab('pesanan')}
+        onOpenAdminPanel={() => switchTab('admin')}
       />
 
       {/* ==================== TOAST ==================== */}

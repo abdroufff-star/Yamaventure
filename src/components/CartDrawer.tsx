@@ -6,7 +6,6 @@ import {
   ImagePlus,
   Info,
   Instagram,
-  LogIn,
   MessageCircle,
   Minus,
   Plus,
@@ -39,6 +38,7 @@ import {
   getTodayStr,
 } from '../utils/helpers';
 import { DynamicQrCode } from './BrandArtwork';
+import { GoogleIcon } from './GoogleAuthModal';
 
 export interface CheckoutPayload {
   customerName: string;
@@ -746,7 +746,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </>
               ) : (
                 <>
-                  <LogIn className="w-4 h-4" />
+                  <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
+                    <GoogleIcon className="w-3.5 h-3.5" />
+                  </span>
                   <span>Masuk dengan Google & Konfirmasi</span>
                 </>
               )}
