@@ -100,7 +100,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const [startDate, setStartDate] = useState(() => getTodayStr(0));
   const [endDate, setEndDate] = useState(() => getTodayStr(1));
-  const [pickupTime, setPickupTime] = useState('09:00');
+  const [pickupTime, setPickupTime] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerWa, setCustomerWa] = useState('');
   const [saveCustomer, setSaveCustomer] = useState(true);
@@ -307,8 +307,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     const cleanWa = customerWa.trim().slice(0, VALIDATION_LIMITS.WA_MAX);
     const cleanCollateralOwner = collateralOwnerName.trim().slice(0, VALIDATION_LIMITS.NAME_MAX);
 
+    const cleanPickupTime = pickupTime.trim().replace(/\s*wib$/i, '').trim().slice(0, 25);
+
     if (!cleanName || cleanWa.length < VALIDATION_LIMITS.WA_MIN) {
       onToast('Lengkapi nama penyewa dan nomor WhatsApp aktif (min. 6 digit).');
+      return;
+    }
+    if (!cleanPickupTime) {
+      onToast('Ketik jam pengambilan alat terlebih dahulu (contoh: 09:00).');
       return;
     }
     if (!cleanCollateralOwner) {
@@ -333,7 +339,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       customerWa: cleanWa,
       startDate,
       endDate,
-      pickupTime: pickupTime || '09:00',
+      pickupTime: cleanPickupTime,
       days: calc.days,
       subtotal: calc.subtotal,
       discount: calc.discount,
@@ -354,7 +360,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setCollateralPhoto('');
       setStartDate(getTodayStr(0));
       setEndDate(getTodayStr(1));
-      setPickupTime('09:00');
+      setPickupTime('');
       stopCamera();
     }
   };
@@ -669,11 +675,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         Jam Pengambilan (WIB)
                       </label>
                       <input
-                        type="time"
+                        type="text"
                         required
+                        maxLength={25}
                         value={pickupTime}
                         onChange={(e) => setPickupTime(e.target.value)}
-                        className="w-full h-10 px-3 bg-yama-surface border border-yama-border rounded-xl text-xs sm:text-sm font-mono font-semibold text-yama-dark"
+                        placeholder="Contoh: 09:00"
+                        className="w-full h-10 px-3 bg-yama-surface border border-yama-border rounded-xl text-xs sm:text-sm font-mono font-semibold text-yama-dark placeholder:font-sans placeholder:font-normal placeholder:text-zinc-400"
                       />
                     </div>
                   </div>
