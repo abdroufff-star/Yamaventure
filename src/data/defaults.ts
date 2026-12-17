@@ -11,6 +11,8 @@ import type {
 export const ADMIN_WA_NUMBER = '6285648099622';
 export const ADMIN_WA_DISPLAY = '+62 856-4809-9622';
 export const INSTAGRAM_URL = 'https://www.instagram.com/yamaventure/';
+export const BMKG_JUANDA_RADAR_URL = 'https://stamet-juanda.bmkg.go.id/radar/';
+export const BMKG_JUANDA_WARTACUACA_URL = 'https://stamet-juanda.bmkg.go.id/radar/wartacuaca/';
 
 export const STORAGE_KEYS = {
   items: 'yamaventure_items_v6',
@@ -208,16 +210,16 @@ export function createDemoCustomers(): CustomerRecord[] {
 }
 
 export const JATIM_MOUNTAINS: MountainInfo[] = [
-  { id: 'penanggungan', name: 'Gunung Penanggungan', elev: 1653, regency: 'Mojokerto / Pasuruan', lat: -7.615, lon: 112.62, level: 'Pemula', basecamp: 'Tamiajeng / Jolotundo' },
-  { id: 'pundak', name: 'Gunung Pundak', elev: 1585, regency: 'Mojokerto (Pacet)', lat: -7.685, lon: 112.567, level: 'Pemula', basecamp: 'Tahura Claket' },
-  { id: 'kelud', name: 'Gunung Kelud', elev: 1731, regency: 'Kediri / Blitar', lat: -7.93, lon: 112.308, level: 'Pemula', basecamp: 'Tulungrejo / Karangrejo' },
-  { id: 'bromo', name: 'Gunung Bromo', elev: 2329, regency: 'Probolinggo / Pasuruan / Malang', lat: -7.9425, lon: 112.953, level: 'Pemula', basecamp: 'Cemoro Lawang / Wonokitri' },
-  { id: 'ijen', name: 'Gunung Ijen', elev: 2386, regency: 'Banyuwangi / Bondowoso', lat: -8.058, lon: 114.242, level: 'Pemula', basecamp: 'Paltuding' },
-  { id: 'wilis', name: 'Gunung Wilis', elev: 2563, regency: 'Kediri / Nganjuk / Madiun', lat: -7.808, lon: 111.758, level: 'Menengah', basecamp: 'Bajulan / Kare' },
-  { id: 'buthak', name: 'Gunung Buthak', elev: 2868, regency: 'Batu / Blitar / Malang', lat: -7.922, lon: 112.451, level: 'Menengah', basecamp: 'Panderman / Sirah Kencong' },
-  { id: 'argopuro', name: 'Gunung Argopuro', elev: 3088, regency: 'Probolinggo / Situbondo', lat: -7.965, lon: 113.567, level: 'Mahir', basecamp: 'Baderan / Bremi' },
-  { id: 'lawu', name: 'Gunung Lawu', elev: 3265, regency: 'Magetan (Perbatasan Jatim)', lat: -7.625, lon: 111.192, level: 'Menengah', basecamp: 'Cemoro Sewu / Singolangu' },
-  { id: 'arjuno', name: 'Gunung Arjuno - Welirang', elev: 3339, regency: 'Malang / Pasuruan / Mojokerto', lat: -7.725, lon: 112.589, level: 'Menengah', basecamp: 'Tretes / Lawang / Sumber Brantas' },
-  { id: 'raung', name: 'Gunung Raung', elev: 3344, regency: 'Banyuwangi / Bondowoso', lat: -8.125, lon: 114.042, level: 'Mahir', basecamp: 'Kalibaru / Sumberwringin' },
-  { id: 'semeru', name: 'Gunung Semeru', elev: 3676, regency: 'Lumajang / Malang', lat: -8.108, lon: 112.922, level: 'Mahir', basecamp: 'Ranu Pani (TNBTS)' },
+  { id: 'penanggungan', name: 'Gunung Penanggungan', elev: 1653, regency: 'Mojokerto / Pasuruan', lat: -7.615, lon: 112.62, bmkgAdm4: '35.16.04.2001', level: 'Pemula', basecamp: 'Tamiajeng / Jolotundo' },
+  { id: 'pundak', name: 'Gunung Pundak', elev: 1585, regency: 'Mojokerto (Pacet)', lat: -7.685, lon: 112.567, bmkgAdm4: '35.16.03.2001', level: 'Pemula', basecamp: 'Tahura Claket' },
+  { id: 'kelud', name: 'Gunung Kelud', elev: 1731, regency: 'Kediri / Blitar', lat: -7.93, lon: 112.308, bmkgAdm4: '35.06.07.2001', level: 'Pemula', basecamp: 'Tulungrejo / Karangrejo' },
+  { id: 'bromo', name: 'Gunung Bromo', elev: 2329, regency: 'Probolinggo / Pasuruan / Malang', lat: -7.9425, lon: 112.953, bmkgAdm4: '35.13.01.2001', level: 'Pemula', basecamp: 'Cemoro Lawang / Wonokitri' },
+  { id: 'ijen', name: 'Gunung Ijen', elev: 2386, regency: 'Banyuwangi / Bondowoso', lat: -8.058, lon: 114.242, bmkgAdm4: '35.10.24.2001', level: 'Pemula', basecamp: 'Paltuding' },
+  { id: 'wilis', name: 'Gunung Wilis', elev: 2563, regency: 'Kediri / Nganjuk / Madiun', lat: -7.808, lon: 111.758, bmkgAdm4: '35.18.01.2001', level: 'Menengah', basecamp: 'Bajulan / Kare' },
+  { id: 'buthak', name: 'Gunung Buthak', elev: 2868, regency: 'Batu / Blitar / Malang', lat: -7.922, lon: 112.451, bmkgAdm4: '35.79.01.1001', level: 'Menengah', basecamp: 'Panderman / Sirah Kencong' },
+  { id: 'argopuro', name: 'Gunung Argopuro', elev: 3088, regency: 'Probolinggo / Situbondo', lat: -7.965, lon: 113.567, bmkgAdm4: '35.13.08.2001', level: 'Mahir', basecamp: 'Baderan / Bremi' },
+  { id: 'lawu', name: 'Gunung Lawu', elev: 3265, regency: 'Magetan (Perbatasan Jatim)', lat: -7.625, lon: 111.192, bmkgAdm4: '35.20.07.2001', level: 'Menengah', basecamp: 'Cemoro Sewu / Singolangu' },
+  { id: 'arjuno', name: 'Gunung Arjuno - Welirang', elev: 3339, regency: 'Malang / Pasuruan / Mojokerto', lat: -7.725, lon: 112.589, bmkgAdm4: '35.14.10.2001', level: 'Menengah', basecamp: 'Tretes / Lawang / Sumber Brantas' },
+  { id: 'raung', name: 'Gunung Raung', elev: 3344, regency: 'Banyuwangi / Bondowoso', lat: -8.125, lon: 114.042, bmkgAdm4: '35.10.11.2001', level: 'Mahir', basecamp: 'Kalibaru / Sumberwringin' },
+  { id: 'semeru', name: 'Gunung Semeru', elev: 3676, regency: 'Lumajang / Malang', lat: -8.108, lon: 112.922, bmkgAdm4: '35.08.12.2001', level: 'Mahir', basecamp: 'Ranu Pani (TNBTS)' },
 ];

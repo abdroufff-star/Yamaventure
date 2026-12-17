@@ -7,14 +7,20 @@ import {
   CloudLightning,
   CloudRain,
   CloudSun,
+  ExternalLink,
   Info,
   MapPin,
   Mountain,
+  Radar,
   RefreshCw,
   Search,
   Sun,
 } from 'lucide-react';
-import { JATIM_MOUNTAINS } from '../data/defaults';
+import {
+  BMKG_JUANDA_RADAR_URL,
+  BMKG_JUANDA_WARTACUACA_URL,
+  JATIM_MOUNTAINS,
+} from '../data/defaults';
 import type { MountainWeather } from '../types';
 import {
   decodeWmoWeather,
@@ -84,13 +90,13 @@ export const WeatherSection: React.FC<WeatherSectionProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
             <div className="text-xs font-medium text-yama-orange">
-              Pantauan Cuaca Live · 12 Gunung Populer Jawa Timur
+              Data Cuaca Resmi BMKG Jawa Timur · Radar Stamet Juanda
             </div>
             <h2 className="font-display text-2xl sm:text-4xl font-bold uppercase tracking-wide [text-wrap:balance]">
               Info Cuaca <span className="text-yama-orange">Gunung Jawa Timur</span>
             </h2>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              Pantau suhu, kecepatan angin, peluang hujan, dan prakiraan 3 hari ke depan sebelum berangkat mendaki agar perlengkapan yang Anda sewa sesuai kondisi jalur.
+              Pantau prakiraan cuaca resmi BMKG per wilayah basecamp 12 gunung Jawa Timur serta pantauan langsung Radar Cuaca Stasiun Meteorologi Kelas I Juanda sebelum berangkat mendaki.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -101,12 +107,69 @@ export const WeatherSection: React.FC<WeatherSectionProps> = ({
               className="bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-60 text-white font-semibold px-5 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>Perbarui Cuaca</span>
+              <span>Perbarui Data BMKG</span>
             </button>
             <div className="text-xs text-zinc-400 font-mono tabular-nums">
               Update: <span className="text-white">{lastUpdated || 'Memuat...'}</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Live Radar BMKG Stamet Juanda Panel */}
+      <div className="bg-white rounded-2xl p-5 sm:px-6 border border-yama-border flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="flex items-start gap-4">
+          <div className="w-12 h-12 rounded-xl bg-yama-dark text-yama-orange flex items-center justify-center shrink-0">
+            <Radar className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-sm font-semibold text-yama-dark">
+              Radar Cuaca Live BMKG Stasiun Meteorologi Kelas I Juanda (WOFI)
+            </div>
+            <p className="text-xs text-zinc-600 leading-relaxed max-w-2xl">
+              Cek pergerakan awan hujan real-time (CMAX, PPI, Echo Top, &amp; akumulasi curah hujan wilayah Jawa Timur) langsung melalui portal radar resmi BMKG Juanda.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-zinc-500">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-sky-400" />
+                Hujan Ringan
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                Sedang
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />
+                Lebat
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-red-600" />
+                Ekstrem / Badai
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <a
+            href={BMKG_JUANDA_RADAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 sm:flex-none bg-yama-dark hover:bg-yama-orange text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+          >
+            <Radar className="w-4 h-4 text-yama-orange" />
+            <span>Buka Radar BMKG Juanda</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+          </a>
+          <a
+            href={BMKG_JUANDA_WARTACUACA_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 sm:flex-none bg-yama-surface hover:bg-zinc-200 border border-yama-border text-yama-dark text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <span>WartaCuaca Jatim</span>
+            <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
+          </a>
         </div>
       </div>
 
@@ -211,11 +274,20 @@ export const WeatherSection: React.FC<WeatherSectionProps> = ({
                           <div className="font-mono tabular-nums text-2xl font-bold text-yama-dark leading-none">
                             {w ? `${w.temp}°C` : '--°C'}
                           </div>
-                          <div className="text-xs text-zinc-600 mt-1">{info.label}</div>
+                          <div className="text-xs text-zinc-600 mt-1">
+                            {w?.weatherDesc || info.label}
+                          </div>
                         </div>
                       </div>
-                      <div className={`text-xs font-semibold text-right ${advisory.toneClass}`}>
-                        {advisory.label}
+                      <div className="text-right space-y-0.5">
+                        <div className={`text-xs font-semibold ${advisory.toneClass}`}>
+                          {advisory.label}
+                        </div>
+                        {w?.bmkgLocation ? (
+                          <div className="text-[10px] text-zinc-400">
+                            BMKG · {w.bmkgLocation}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 
@@ -230,7 +302,7 @@ export const WeatherSection: React.FC<WeatherSectionProps> = ({
                       <div>
                         <div className="text-[11px] text-zinc-500">Angin</div>
                         <div className="font-mono tabular-nums text-xs font-bold text-yama-dark mt-0.5">
-                          {w ? `${w.wind} km/j` : '-'}
+                          {w ? `${w.wind} km/j${w.windDir ? ` ${w.windDir}` : ''}` : '-'}
                         </div>
                       </div>
                       <div>
@@ -314,9 +386,18 @@ export const WeatherSection: React.FC<WeatherSectionProps> = ({
       <div className="bg-white border border-yama-border rounded-2xl p-5 flex items-start gap-3.5 text-xs text-zinc-600 leading-relaxed">
         <Info className="w-5 h-5 text-yama-orange shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <div className="font-semibold text-yama-dark">Catatan Keselamatan Pendakian</div>
+          <div className="font-semibold text-yama-dark">Sumber Data &amp; Catatan Keselamatan Pendakian</div>
           <p>
-            Data cuaca bersumber dari model atmosfer <strong>Open-Meteo</strong> berdasarkan koordinat masing-masing gunung. Cuaca pegunungan dapat berubah cepat—selalu pantau pengumuman resmi pengelola jalur (TNBTS, Tahura Raden Soerjo, Perhutani, BKSDA) terkait status buka/tutup jalur.
+            Prakiraan cuaca 12 gunung Jawa Timur diambil langsung dari layanan data terbuka resmi <strong>BMKG</strong> (per wilayah kecamatan basecamp) dan terhubung dengan pantauan radar real-time{' '}
+            <a
+              href={BMKG_JUANDA_RADAR_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-yama-orange font-semibold underline hover:text-yama-orange-hover"
+            >
+              BMKG Stasiun Meteorologi Kelas I Juanda
+            </a>
+            . Cuaca puncak pegunungan umumnya lebih dingin dari wilayah basecamp dan dapat berubah cepat—selalu pantau pengumuman resmi pengelola jalur (TNBTS, Tahura Raden Soerjo, Perhutani, BKSDA).
           </p>
         </div>
       </div>

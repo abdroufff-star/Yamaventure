@@ -294,12 +294,12 @@ export interface WmoWeatherInfo {
 export function decodeWmoWeather(code: number): WmoWeatherInfo {
   if (code === 0) return { label: 'Cerah', icon: 'sun', colorClass: 'text-amber-500', severity: 0 };
   if (code >= 1 && code <= 2) return { label: 'Cerah Berawan', icon: 'cloud-sun', colorClass: 'text-amber-500', severity: 0 };
-  if (code === 3) return { label: 'Berawan', icon: 'cloud', colorClass: 'text-zinc-500', severity: 0 };
-  if (code === 45 || code === 48) return { label: 'Berkabut', icon: 'cloud-fog', colorClass: 'text-zinc-500', severity: 1 };
+  if (code === 3 || code === 4) return { label: code === 4 ? 'Berawan Tebal' : 'Berawan', icon: 'cloud', colorClass: 'text-zinc-500', severity: 0 };
+  if (code === 5 || code === 10 || code === 45 || code === 48) return { label: code === 10 ? 'Udara Kabur' : 'Berkabut', icon: 'cloud-fog', colorClass: 'text-zinc-500', severity: 1 };
   if (code >= 51 && code <= 57) return { label: 'Gerimis', icon: 'cloud-drizzle', colorClass: 'text-sky-600', severity: 1 };
-  if (code >= 61 && code <= 65) {
+  if (code >= 60 && code <= 65) {
     return {
-      label: code >= 65 ? 'Hujan Lebat' : 'Hujan Ringan',
+      label: code >= 65 ? 'Hujan Lebat' : code === 63 ? 'Hujan Sedang' : 'Hujan Ringan',
       icon: 'cloud-rain',
       colorClass: 'text-blue-600',
       severity: code >= 65 ? 2 : 1,
@@ -313,7 +313,7 @@ export function decodeWmoWeather(code: number): WmoWeatherInfo {
       severity: code >= 82 ? 2 : 1,
     };
   }
-  if (code >= 95) return { label: 'Badai Petir', icon: 'cloud-lightning', colorClass: 'text-red-600', severity: 2 };
+  if (code >= 95) return { label: 'Hujan Petir', icon: 'cloud-lightning', colorClass: 'text-red-600', severity: 2 };
   return { label: 'Berawan', icon: 'cloud', colorClass: 'text-zinc-500', severity: 0 };
 }
 

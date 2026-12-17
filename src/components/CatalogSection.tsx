@@ -21,6 +21,7 @@ interface CatalogSectionProps {
   items: EquipmentItem[];
   loading: boolean;
   cart: CartEntry[];
+  cartUnits: number;
   settings: StoreSettings;
   searchQuery: string;
   selectedCategory: 'Semua' | EquipmentCategory;
@@ -28,6 +29,7 @@ interface CatalogSectionProps {
   onCategoryChange: (cat: 'Semua' | EquipmentCategory) => void;
   onAddToCart: (itemId: string) => void;
   onUpdateCartQty: (itemId: string, delta: number) => void;
+  onOpenCart: () => void;
   onOpenPricelist: () => void;
   onOpenWeather: () => void;
 }
@@ -36,6 +38,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   items,
   loading,
   cart,
+  cartUnits,
   settings,
   searchQuery,
   selectedCategory,
@@ -43,6 +46,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   onCategoryChange,
   onAddToCart,
   onUpdateCartQty,
+  onOpenCart,
   onOpenPricelist,
   onOpenWeather,
 }) => {
@@ -146,17 +150,31 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
           </div>
         </div>
 
-        <div className="p-4 sm:px-6 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cari tenda, carrier, kompor, sleeping bag..."
-              aria-label="Cari peralatan outdoor"
-              className="w-full pl-10 pr-4 py-2.5 bg-yama-surface border border-yama-border rounded-xl text-sm text-yama-dark placeholder:text-zinc-400"
-            />
+        <div className="p-4 sm:px-6 flex flex-col lg:flex-row gap-3.5 items-stretch lg:items-center justify-between">
+          <div className="flex items-center gap-2.5 flex-1">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Cari tenda, carrier, kompor, sleeping bag..."
+                aria-label="Cari peralatan outdoor"
+                className="w-full pl-10 pr-4 py-2.5 bg-yama-surface border border-yama-border rounded-xl text-sm text-yama-dark placeholder:text-zinc-400"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className="bg-yama-orange hover:bg-yama-orange-hover text-white px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Keranjang</span>
+              <span className="font-mono tabular-nums font-bold bg-black/20 px-1.5 py-0.5 rounded-md">
+                {cartUnits}
+              </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1 p-1 bg-yama-surface rounded-xl border border-yama-border overflow-x-auto no-scrollbar">

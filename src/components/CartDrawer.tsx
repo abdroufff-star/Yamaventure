@@ -84,7 +84,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onToast,
 }) => {
   const [startDate, setStartDate] = useState(() => getTodayStr(0));
-  const [endDate, setEndDate] = useState(() => getTodayStr(2));
+  const [endDate, setEndDate] = useState(() => getTodayStr(1));
   const [customerName, setCustomerName] = useState('');
   const [customerWa, setCustomerWa] = useState('');
   const [saveCustomer, setSaveCustomer] = useState(true);
@@ -282,7 +282,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setCustomerWa('');
       setCollateralPhoto('');
       setStartDate(getTodayStr(0));
-      setEndDate(getTodayStr(2));
+      setEndDate(getTodayStr(1));
       stopCamera();
     }
   };
@@ -404,31 +404,47 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : null}
 
             {/* Dates */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 mb-1">
-                  Tanggal Ambil
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-xs font-semibold"
-                />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                    Tanggal Ambil
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartDate(nextStart);
+                      if (nextStart && (!endDate || endDate <= nextStart)) {
+                        const d = new Date(`${nextStart}T00:00:00`);
+                        d.setDate(d.getDate() + 1);
+                        const y = d.getFullYear();
+                        const m = String(d.getMonth() + 1).padStart(2, '0');
+                        const day = String(d.getDate()).padStart(2, '0');
+                        setEndDate(`${y}-${m}-${day}`);
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                    Tanggal Kembali
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={startDate}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-xs font-semibold"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 mb-1">
-                  Tanggal Kembali
-                </label>
-                <input
-                  type="date"
-                  required
-                  min={startDate}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-xs font-semibold"
-                />
+              <div className="text-[11px] text-zinc-500">
+                Default sewa <strong className="text-yama-dark">1 Hari / 24 Jam</strong>. Ubah tanggal kembali jika ingin menyewa lebih dari 1 hari.
               </div>
             </div>
 
@@ -687,7 +703,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="bg-yama-dark text-white rounded-xl p-4 space-y-2 text-xs">
               <div className="flex justify-between text-zinc-300">
                 <span>Durasi Sewa</span>
-                <span className="font-mono tabular-nums font-bold text-white">{calc.days} Hari</span>
+                <span className="font-mono tabular-nums font-bold text-white">
+                  {calc.days} Hari ({calc.days * 24} Jam)
+                </span>
               </div>
               <div className="flex justify-between text-zinc-300">
                 <span>Subtotal</span>

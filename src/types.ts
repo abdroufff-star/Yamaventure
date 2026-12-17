@@ -81,6 +81,7 @@ export interface MountainInfo {
   regency: string;
   lat: number;
   lon: number;
+  bmkgAdm4: string;
   level: 'Pemula' | 'Menengah' | 'Mahir';
   basecamp: string;
 }
@@ -91,16 +92,22 @@ export interface MountainForecastDay {
   min: number;
   max: number;
   rainProb: number;
+  desc?: string;
 }
 
 export interface MountainWeather {
   temp: number;
   humidity: number;
   wind: number;
+  windDir?: string;
   code: number;
+  weatherDesc?: string;
+  bmkgLocation?: string;
+  precipMm?: number;
   rainProb: number;
   tempMin: number;
   tempMax: number;
+  source?: 'BMKG' | 'Estimasi';
   offline?: boolean;
   forecast: MountainForecastDay[];
 }

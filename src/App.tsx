@@ -11,7 +11,6 @@ import {
   MessageCircle,
   Settings,
   ShieldCheck,
-  ShoppingBag,
   Tent,
 } from 'lucide-react';
 import {
@@ -175,78 +174,161 @@ export default function App() {
     }
   }, [settings, showToast]);
 
-  // ==================== 2. WEATHER FETCHER ====================
+  // ==================== 2. WEATHER FETCHER (BMKG JAWA TIMUR) ====================
   const fetchWeather = useCallback(
     async (withToast = false) => {
       setWeatherLoading(true);
+
+      interface BmkgSlot {
+        t?: number;
+        hu?: number;
+        ws?: number;
+        wd?: string;
+        tp?: number;
+        tcc?: number;
+        weather?: number;
+        weather_desc?: string;
+        local_datetime?: string;
+      }
+
+      const estimateRainProb = (slots: BmkgSlot[]): number => {
+        let maxProb = 0;
+        for (const s of slots) {
+          const code = Number(s.weather ?? 3);
+          const tp = Number(s.tp ?? 0);
+          const tcc = Number(s.tcc ?? 0);
+          let p = 10;
+          if (code >= 95) p = 95;
+          else if (code >= 65 || code === 82) p = 90;
+          else if (code === 63 || code === 81) p = 75;
+          else if (code >= 60 || code === 80) p = 60;
+          else if (code >= 51) p = 45;
+          else if (tp >= 2) p = 75;
+          else if (tp > 0.2) p = 50;
+          else if (tcc >= 85) p = 30;
+          else if (tcc >= 50) p = 20;
+          if (p > maxProb) maxProb = p;
+        }
+        return maxProb;
+      };
+
+      const makeOfflineEstimate = (elev: number): MountainWeather => {
+        const estTemp = Math.max(8, Math.round(25 - elev / 200));
+        return {
+          temp: estTemp,
+          humidity: 78,
+          wind: 14,
+          code: 2,
+          weatherDesc: 'Cerah Berawan',
+          rainProb: 35,
+          tempMin: Math.max(5, estTemp - 5),
+          tempMax: estTemp + 4,
+          source: 'Estimasi',
+          offline: true,
+          forecast: [0, 1, 2].map((dIdx) => ({
+            date: getTodayStr(dIdx),
+            code: dIdx === 1 ? 61 : 2,
+            min: Math.max(5, estTemp - 5),
+            max: estTemp + 4,
+            rainProb: dIdx === 1 ? 55 : 30,
+          })),
+        };
+      };
+
       try {
-        const lats = JATIM_MOUNTAINS.map((m) => m.lat).join(',');
-        const lons = JATIM_MOUNTAINS.map((m) => m.lon).join(',');
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FJakarta&forecast_days=4`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('Open-Meteo request failed');
-        const json = await res.json();
-        const results = Array.isArray(json) ? json : [json];
+        const results = await Promise.allSettled(
+          JATIM_MOUNTAINS.map(async (m) => {
+            const url = `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${encodeURIComponent(m.bmkgAdm4)}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`BMKG HTTP ${res.status}`);
+            const json = await res.json();
+            const lokasi = json?.lokasi;
+            const days: BmkgSlot[][] = Array.isArray(json?.data?.[0]?.cuaca)
+              ? json.data[0].cuaca
+              : [];
+            if (days.length === 0 || !Array.isArray(days[0]) || days[0].length === 0) {
+              throw new Error('BMKG cuaca kosong');
+            }
+
+            const todaySlots = days[0];
+            const currentSlot = todaySlots[0];
+            const todayTemps = todaySlots.map((s) => Number(s.t ?? 20));
+            const locLabel = [lokasi?.kecamatan ? `Kec. ${lokasi.kecamatan}` : '', lokasi?.kotkab || '']
+              .filter(Boolean)
+              .join(', ');
+
+            const forecast = days.slice(0, 3).map((daySlots, idx) => {
+              const temps = daySlots.map((s) => Number(s.t ?? 20));
+              const representative = daySlots[Math.floor(daySlots.length / 2)] || daySlots[0];
+              // Pick the highest-severity weather code across the day's slots for mountaineering safety
+              let worstCode = Number(representative?.weather ?? 3);
+              for (const s of daySlots) {
+                const c = Number(s.weather ?? 3);
+                if (c > worstCode) worstCode = c;
+              }
+              const rawDate = String(daySlots[0]?.local_datetime || '').slice(0, 10);
+              return {
+                date: rawDate || getTodayStr(idx),
+                code: worstCode,
+                min: Math.round(Math.min(...temps)),
+                max: Math.round(Math.max(...temps)),
+                rainProb: estimateRainProb(daySlots),
+                desc: representative?.weather_desc,
+              };
+            });
+
+            const parsed: MountainWeather = {
+              temp: Math.round(Number(currentSlot.t ?? 20)),
+              humidity: Math.round(Number(currentSlot.hu ?? 75)),
+              wind: Math.round(Number(currentSlot.ws ?? 10)),
+              windDir: currentSlot.wd || undefined,
+              code: Number(currentSlot.weather ?? 3),
+              weatherDesc: currentSlot.weather_desc || undefined,
+              bmkgLocation: locLabel || undefined,
+              precipMm: Number(currentSlot.tp ?? 0),
+              rainProb: estimateRainProb(todaySlots),
+              tempMin: Math.round(Math.min(...todayTemps)),
+              tempMax: Math.round(Math.max(...todayTemps)),
+              source: 'BMKG',
+              forecast,
+            };
+            return { id: m.id, data: parsed };
+          })
+        );
 
         const nextMap: Record<string, MountainWeather> = {};
-        JATIM_MOUNTAINS.forEach((m, idx) => {
-          const data = results[idx];
-          if (data?.current && data?.daily) {
-            nextMap[m.id] = {
-              temp: Math.round(data.current.temperature_2m),
-              humidity: Math.round(data.current.relative_humidity_2m),
-              wind: Math.round(data.current.wind_speed_10m),
-              code: data.current.weather_code,
-              rainProb: data.daily.precipitation_probability_max?.[0] ?? 0,
-              tempMin: Math.round(
-                data.daily.temperature_2m_min?.[0] ?? data.current.temperature_2m - 4
-              ),
-              tempMax: Math.round(
-                data.daily.temperature_2m_max?.[0] ?? data.current.temperature_2m + 4
-              ),
-              forecast: [1, 2, 3].map((dIdx) => ({
-                date: data.daily.time?.[dIdx] || getTodayStr(dIdx),
-                code: data.daily.weather_code?.[dIdx] ?? 1,
-                min: Math.round(data.daily.temperature_2m_min?.[dIdx] ?? 12),
-                max: Math.round(data.daily.temperature_2m_max?.[dIdx] ?? 20),
-                rainProb: data.daily.precipitation_probability_max?.[dIdx] ?? 20,
-              })),
-            };
+        let bmkgSuccessCount = 0;
+        results.forEach((r, idx) => {
+          const m = JATIM_MOUNTAINS[idx];
+          if (r.status === 'fulfilled') {
+            nextMap[m.id] = r.value.data;
+            bmkgSuccessCount += 1;
+          } else {
+            nextMap[m.id] = makeOfflineEstimate(m.elev);
           }
         });
+
         setWeatherData(nextMap);
         setWeatherLoaded(true);
         const now = new Date();
-        setWeatherUpdated(
-          `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`
-        );
-        if (withToast) showToast('Info cuaca gunung Jawa Timur berhasil diperbarui.');
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WIB`;
+        setWeatherUpdated(bmkgSuccessCount > 0 ? `BMKG · ${timeStr}` : 'Estimasi Offline');
+        if (withToast) {
+          showToast(
+            bmkgSuccessCount > 0
+              ? 'Data cuaca resmi BMKG Jawa Timur berhasil diperbarui.'
+              : 'Koneksi ke server BMKG terbatas, menampilkan estimasi cuaca.'
+          );
+        }
       } catch {
         const fallback: Record<string, MountainWeather> = {};
         JATIM_MOUNTAINS.forEach((m) => {
-          const estTemp = Math.max(8, Math.round(25 - m.elev / 200));
-          fallback[m.id] = {
-            temp: estTemp,
-            humidity: 78,
-            wind: 14,
-            code: 2,
-            rainProb: 35,
-            tempMin: Math.max(5, estTemp - 5),
-            tempMax: estTemp + 4,
-            offline: true,
-            forecast: [1, 2, 3].map((dIdx) => ({
-              date: getTodayStr(dIdx),
-              code: dIdx === 2 ? 61 : 2,
-              min: Math.max(5, estTemp - 5),
-              max: estTemp + 4,
-              rainProb: dIdx === 2 ? 55 : 30,
-            })),
-          };
+          fallback[m.id] = makeOfflineEstimate(m.elev);
         });
         setWeatherData(fallback);
         setWeatherLoaded(true);
         setWeatherUpdated('Estimasi Offline');
-        if (withToast) showToast('Koneksi terbatas, menampilkan estimasi cuaca.');
+        if (withToast) showToast('Koneksi ke server BMKG terbatas, menampilkan estimasi cuaca.');
       } finally {
         setWeatherLoading(false);
       }
@@ -656,7 +738,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Admin Password Access & Cart */}
+          {/* Zone 3: Admin Password Access */}
           <div className="flex items-center gap-2.5 shrink-0">
             {isAdmin ? (
               <button
@@ -665,7 +747,7 @@ export default function App() {
                 className="text-xs font-semibold text-zinc-200 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5 text-yama-orange" />
-                <span className="hidden sm:inline">Keluar Admin</span>
+                <span>Keluar Admin</span>
               </button>
             ) : (
               <button
@@ -674,19 +756,9 @@ export default function App() {
                 className="text-xs font-semibold text-zinc-200 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Lock className="w-3.5 h-3.5 text-yama-orange" />
-                <span className="hidden sm:inline">Admin</span>
+                <span>Admin</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="bg-yama-orange hover:bg-yama-orange-hover text-white px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span className="hidden sm:inline">Keranjang</span>
-              <span className="font-mono tabular-nums font-bold">{cartUnits}</span>
-            </button>
           </div>
         </div>
       </header>
@@ -720,6 +792,7 @@ export default function App() {
             items={items}
             loading={false}
             cart={cart}
+            cartUnits={cartUnits}
             settings={settings}
             searchQuery={searchQuery}
             selectedCategory={selectedCategory}
@@ -727,6 +800,7 @@ export default function App() {
             onCategoryChange={setSelectedCategory}
             onAddToCart={handleAddToCart}
             onUpdateCartQty={handleUpdateCartQty}
+            onOpenCart={() => setCartOpen(true)}
             onOpenPricelist={() => setPricelistOpen(true)}
             onOpenWeather={() => switchTab('cuaca')}
           />
