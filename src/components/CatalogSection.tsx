@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Ban,
+  ChevronDown,
   CloudSun,
   FileText,
   Headphones,
+  HelpCircle,
   Instagram,
   MessageCircle,
   Minus,
@@ -34,6 +36,39 @@ interface CatalogSectionProps {
   onOpenWeather: () => void;
 }
 
+const STOREFRONT_FAQS: Array<{ id: string; question: string; answer: string }> = [
+  {
+    id: 'sewa',
+    question: 'Bagaimana ketentuan durasi & cara sewa alat di Yamaventure Outdoor?',
+    answer:
+      'Tarif sewa berlaku per 1 Hari (24 Jam) sejak jam pengambilan alat yang disepakati. Pilih peralatan yang dibutuhkan di katalog, atur tanggal & pengajuan jam pengambilan di Keranjang, lalu kirim pesanan ke WhatsApp Admin Yamaventure. Kepastian jam pengambilan alat akan dikonfirmasi langsung oleh Admin.',
+  },
+  {
+    id: 'deposit',
+    question: 'Apa syarat jaminan atau deposit untuk menyewa peralatan?',
+    answer:
+      'Penyewa wajib menitipkan 1 identitas asli yang masih berlaku (e-KTP, SIM, Kartu Pelajar/Mahasiswa, atau STNK) atas nama yang dicantumkan saat order. Identitas disimpan aman di basecamp Yamaventure Outdoor dan dikembalikan utuh saat seluruh alat selesai dikembalikan. Untuk booking jauh hari atau penyewaan rombongan dalam jumlah besar, Admin dapat meminta uang muka (DP) sebagai tanda jadi.',
+  },
+  {
+    id: 'denda',
+    question: 'Bagaimana ketentuan denda keterlambatan pengembalian alat?',
+    answer:
+      'Pengembalian alat yang melewati batas waktu sewa (di luar toleransi 1–2 jam dengan pemberitahuan terlebih dahulu) akan dikenakan biaya keterlambatan sebesar tarif sewa harian per alat untuk setiap hari keterlambatan. Jika ada kendala di jalur pendakian atau ingin memperpanjang sewa, harap segera konfirmasi ke Admin WhatsApp sebelum batas waktu pengembalian.',
+  },
+  {
+    id: 'kerusakan',
+    question: 'Bagaimana jika alat rusak, kotor berat, atau ada komponen yang hilang?',
+    answer:
+      'Kondisi dan kelengkapan alat dicek bersama saat pengambilan dan pengembalian di basecamp. Kotor wajar pemakaian outdoor tidak dikenakan biaya tambahan, namun hindari menyimpan tenda basah terlalu lama tanpa konfirmasi. Apabila terjadi kerusakan (misalnya frame patah, kain sobek) atau kehilangan komponen (pasak, guyline, tutup kompor), penyewa bertanggung jawab mengganti biaya perbaikan atau penggantian barang sesuai harga wajar yang disepakati bersama Admin.',
+  },
+  {
+    id: 'pembayaran',
+    question: 'Metode pembayaran apa saja yang tersedia?',
+    answer:
+      'Pembayaran dapat dilakukan melalui Tunai saat pengambilan di basecamp, Transfer Bank, maupun QRIS Dinamis (nominal total sewa langsung terisi otomatis saat scan). Jika promo diskon otomatis sedang aktif, potongan harga akan langsung terhitung di keranjang.',
+  },
+];
+
 export const CatalogSection: React.FC<CatalogSectionProps> = ({
   items,
   loading,
@@ -50,6 +85,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   onOpenPricelist,
   onOpenWeather,
 }) => {
+  const [openFaqId, setOpenFaqId] = useState<string>(STOREFRONT_FAQS[0].id);
   const promoText = getDiscountPromoText(settings);
   const q = searchQuery.toLowerCase().trim();
 
@@ -336,6 +372,62 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
           })}
         </div>
       )}
+      {/* FAQ / Tanya Jawab Section */}
+      <div className="bg-white rounded-2xl border border-yama-border overflow-hidden">
+        <div className="p-5 sm:px-6 border-b border-yama-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-yama-orange flex items-center gap-1.5">
+              <HelpCircle className="w-4 h-4" />
+              <span>Informasi &amp; Ketentuan Sewa</span>
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-yama-dark">
+              Tanya Jawab <span className="text-yama-orange">(FAQ)</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500">
+              Ketentuan sewa peralatan, jaminan/deposit, konfirmasi pengambilan, dan aturan keterlambatan.
+            </p>
+          </div>
+          <a
+            href={waHelpUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="self-start sm:self-auto bg-yama-dark hover:bg-yama-orange text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+          >
+            <MessageCircle className="w-4 h-4 text-yama-orange" />
+            <span>Tanya Admin di WA</span>
+          </a>
+        </div>
+
+        <div className="divide-y divide-yama-border">
+          {STOREFRONT_FAQS.map((faq) => {
+            const isOpen = openFaqId === faq.id;
+            return (
+              <div key={faq.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqId(isOpen ? '' : faq.id)}
+                  aria-expanded={isOpen}
+                  className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-yama-surface/70 transition-colors"
+                >
+                  <span className="font-semibold text-sm text-yama-dark leading-snug">
+                    {faq.question}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-yama-orange' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen ? (
+                  <div className="px-5 sm:px-6 pb-4 text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                    {faq.answer}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 };
