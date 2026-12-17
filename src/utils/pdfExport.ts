@@ -3,7 +3,7 @@ import autoTable from 'jspdf-autotable';
 import QRCode from 'qrcode';
 import { ADMIN_WA_DISPLAY } from '../data/defaults';
 import type { EquipmentCategory, RentalOrder, StoreSettings } from '../types';
-import { buildDynamicQris, formatIndoDate, formatRupiah } from './helpers';
+import { buildDynamicQris, formatIndoDate, formatPickupTimeAuto, formatRupiah } from './helpers';
 
 const COLOR_DARK: [number, number, number] = [20, 20, 22];
 const COLOR_ORANGE: [number, number, number] = [232, 106, 51];
@@ -193,7 +193,7 @@ export function downloadRekapPdf(data: RekapPdfPayload): void {
   const txRows =
     data.orders.length > 0
       ? data.orders.map((o, idx) => {
-          const pickup = o.pickupTime ? `\nAmbil ${o.pickupTime} WIB` : '';
+          const pickup = o.pickupTime ? `\nAmbil ${formatPickupTimeAuto(o.pickupTime)}` : '';
           const collateral = o.collateralOwnerName
             ? `${o.collateralType}\na.n. ${o.collateralOwnerName}`
             : o.collateralType;
@@ -328,7 +328,7 @@ export async function downloadReceiptPdf(
     ['Nama Penyewa', order.customerName],
     ['No. WhatsApp', order.customerWa],
     ['Tanggal Sewa', `${formatIndoDate(order.startDate)} – ${formatIndoDate(order.endDate)}`],
-    ['Jam Ambil Alat', order.pickupTime ? `${order.pickupTime} WIB` : '-'],
+    ['Jam Ambil Alat', order.pickupTime ? formatPickupTimeAuto(order.pickupTime) : '-'],
     ['Durasi Sewa', `${order.days} Hari (${order.days * 24} Jam)`],
     ['Jaminan', collateralText],
     ['Metode Pembayaran', order.paymentMethod],
@@ -478,7 +478,8 @@ export async function downloadReceiptPdf(
 
   // Pickup Schedule Notice
   if (order.pickupTime) {
-    const pickupText = `Jadwal Pengambilan Alat: Pengajuan pengambilan oleh ${order.customerName} pada ${formatIndoDate(order.startDate)} pukul ${order.pickupTime} WIB di basecamp Yamaventure Outdoor (batas pengembalian: ${formatIndoDate(order.endDate)} pukul ${order.pickupTime} WIB). Catatan: Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya.`;
+    const formattedPickup = formatPickupTimeAuto(order.pickupTime);
+    const pickupText = `Jadwal Pengambilan Alat: Pengajuan pengambilan oleh ${order.customerName} pada ${formatIndoDate(order.startDate)} pukul ${formattedPickup} di basecamp Yamaventure Outdoor (batas pengembalian: ${formatIndoDate(order.endDate)} pukul ${formattedPickup}). Catatan: Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya.`;
     const splitPickup = doc.splitTextToSize(pickupText, contentWidth - 6);
     const h = splitPickup.length * 3.8 + 5;
     if (y + h > pageHeight - 14) {

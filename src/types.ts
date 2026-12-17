@@ -69,6 +69,7 @@ export interface StoreSettings {
   banks: BankAccount[];
   qrisPayload: string;
   customLogo: string;
+  quickPickupTimes?: string[];
 }
 
 export interface CartEntry {

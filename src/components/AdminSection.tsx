@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import jsQR from 'jsqr';
 import {
   Building2,
+  Clock,
   Download,
   Image as ImageIcon,
   KeyRound,
@@ -12,9 +13,11 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import {
   COLLATERAL_TYPES,
+  DEFAULT_QUICK_PICKUP_TIMES,
   DEMO_QRIS_STATIC,
   VALIDATION_LIMITS,
 } from '../data/defaults';
@@ -32,6 +35,7 @@ import {
   buildWaLink,
   compressImageDataUrl,
   downloadCsv,
+  formatPickupTimeAuto,
   formatRupiah,
   getDiscountPromoText,
   getDueStatus,
@@ -107,6 +111,9 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
   const [custName, setCustName] = useState('');
   const [custWa, setCustWa] = useState('');
   const [custCollateral, setCustCollateral] = useState<CollateralType>('e-KTP');
+
+  // Quick pickup time presets
+  const [newQuickTime, setNewQuickTime] = useState('');
 
   // Admin password change
   const [oldPass, setOldPass] = useState('');
@@ -195,6 +202,49 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
     } finally {
       setSavingDiscount(false);
     }
+  };
+
+  const currentQuickTimes = Array.isArray(settings.quickPickupTimes)
+    ? settings.quickPickupTimes
+    : DEFAULT_QUICK_PICKUP_TIMES;
+
+  const handleAddQuickTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const formatted = formatPickupTimeAuto(newQuickTime).slice(0, 25);
+    if (!formatted) {
+      onToast('Ketik jam terlebih dahulu (misal: 09.30 atau 18.00).');
+      return;
+    }
+    if (currentQuickTimes.length >= 12) {
+      onToast('Maksimal 12 pilihan cepat jam pengambilan.');
+      return;
+    }
+    if (currentQuickTimes.some((t) => formatPickupTimeAuto(t) === formatted)) {
+      onToast(`Jam "${formatted}" sudah ada dalam daftar.`);
+      return;
+    }
+    await onSaveSettings({
+      ...settings,
+      quickPickupTimes: [...currentQuickTimes, formatted],
+    });
+    setNewQuickTime('');
+    onToast(`Pilihan jam cepat "${formatted}" ditambahkan.`);
+  };
+
+  const handleRemoveQuickTime = async (target: string) => {
+    await onSaveSettings({
+      ...settings,
+      quickPickupTimes: currentQuickTimes.filter((t) => t !== target),
+    });
+    onToast(`Pilihan jam "${target}" dihapus.`);
+  };
+
+  const handleResetQuickTimes = async () => {
+    await onSaveSettings({
+      ...settings,
+      quickPickupTimes: [...DEFAULT_QUICK_PICKUP_TIMES],
+    });
+    onToast('Pilihan cepat jam dikembalikan ke bawaan.');
   };
 
   const handleAddBank = async (e: React.FormEvent) => {
@@ -662,6 +712,81 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
               {savingDiscount ? 'Menyimpan...' : 'Simpan Pengaturan Diskon'}
             </button>
           </div>
+        </form>
+      </div>
+
+      {/* Custom Quick Pickup Times */}
+      <div className="bg-white rounded-2xl p-5 border border-yama-border space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-sm text-yama-dark flex items-center gap-2">
+              <Clock className="w-4 h-4 text-yama-orange" />
+              <span>Pilihan Cepat Jam Pengambilan</span>
+            </h3>
+            <p className="text-xs text-zinc-500">
+              Atur tombol jam cepat yang tampil di Keranjang Sewa. Ketik jam saja (misal 09.30 atau 19.00), keterangan Pagi/Siang/Sore/Malam ditambahkan otomatis.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleResetQuickTimes()}
+            className="text-xs font-semibold text-zinc-600 hover:text-yama-dark bg-yama-surface hover:bg-zinc-200/70 border border-yama-border px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Bawaan</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {currentQuickTimes.length === 0 ? (
+            <div className="text-xs text-zinc-400">
+              Belum ada pilihan cepat jam. Tambahkan jam di bawah agar muncul sebagai tombol cepat di Keranjang Sewa.
+            </div>
+          ) : (
+            currentQuickTimes.map((timeLabel) => (
+              <div
+                key={timeLabel}
+                className="inline-flex items-center gap-1.5 bg-yama-surface border border-yama-border pl-3 pr-1.5 py-1.5 rounded-xl text-xs font-mono font-semibold text-yama-dark"
+              >
+                <span>{formatPickupTimeAuto(timeLabel) || timeLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveQuickTime(timeLabel)}
+                  aria-label={`Hapus jam ${timeLabel}`}
+                  className="w-6 h-6 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => void handleAddQuickTime(e)}
+          className="flex flex-col sm:flex-row sm:items-start gap-2.5 pt-3 border-t border-yama-border"
+        >
+          <div className="flex-1 space-y-1">
+            <input
+              type="text"
+              maxLength={25}
+              value={newQuickTime}
+              onChange={(e) => setNewQuickTime(e.target.value)}
+              placeholder="Ketik jam baru, misal: 09.30 atau 16.00 atau 21.00"
+              className="w-full h-10 px-3.5 bg-yama-surface border border-yama-border rounded-xl text-xs sm:text-sm font-mono font-semibold text-yama-dark placeholder:font-sans placeholder:font-normal placeholder:text-zinc-400"
+            />
+            {newQuickTime.trim() ? (
+              <div className="text-[11px] text-yama-orange font-semibold font-mono px-1">
+                Akan tersimpan sebagai: {formatPickupTimeAuto(newQuickTime)}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="submit"
+            className="h-10 bg-yama-dark hover:bg-yama-orange text-white text-xs font-semibold px-5 rounded-xl transition-colors whitespace-nowrap shrink-0"
+          >
+            + Tambah Jam Cepat
+          </button>
         </form>
       </div>
 

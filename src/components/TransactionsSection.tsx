@@ -14,6 +14,7 @@ import {
   buildWaLink,
   buildWaReminderMessage,
   formatIndoDate,
+  formatPickupTimeAuto,
   formatRupiah,
   getDueStatus,
 } from '../utils/helpers';
@@ -197,7 +198,9 @@ export const TransactionsSection: React.FC<TransactionsSectionProps> = ({
                     {tx.pickupTime ? (
                       <div className="text-zinc-600">
                         Jam Ambil:{' '}
-                        <strong className="font-mono text-yama-dark">{tx.pickupTime} WIB</strong>
+                        <strong className="font-mono text-yama-dark">
+                          {formatPickupTimeAuto(tx.pickupTime)}
+                        </strong>
                       </div>
                     ) : null}
                     {tx.lastWaReminder ? (

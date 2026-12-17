@@ -18,6 +18,7 @@ import {
   ADMIN_WA_DISPLAY,
   ADMIN_WA_NUMBER,
   COLLATERAL_TYPES,
+  DEFAULT_QUICK_PICKUP_TIMES,
   INSTAGRAM_URL,
   VALIDATION_LIMITS,
 } from '../data/defaults';
@@ -35,6 +36,7 @@ import {
   calcRentalDays,
   compressImageDataUrl,
   copyToClipboard,
+  formatPickupTimeAuto,
   formatRupiah,
   getTodayStr,
 } from '../utils/helpers';
@@ -307,14 +309,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     const cleanWa = customerWa.trim().slice(0, VALIDATION_LIMITS.WA_MAX);
     const cleanCollateralOwner = collateralOwnerName.trim().slice(0, VALIDATION_LIMITS.NAME_MAX);
 
-    const cleanPickupTime = pickupTime.trim().replace(/\s*wib$/i, '').trim().slice(0, 25);
+    const cleanPickupTime = formatPickupTimeAuto(pickupTime).slice(0, 25);
 
     if (!cleanName || cleanWa.length < VALIDATION_LIMITS.WA_MIN) {
       onToast('Lengkapi nama penyewa dan nomor WhatsApp aktif (min. 6 digit).');
       return;
     }
     if (!cleanPickupTime) {
-      onToast('Ketik jam pengambilan alat terlebih dahulu (contoh: 09:00).');
+      onToast('Ketik jam pengambilan alat terlebih dahulu (misal: 12.30 atau 15.00).');
       return;
     }
     if (!cleanCollateralOwner) {
@@ -672,7 +674,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-zinc-600 mb-1.5">
-                        Jam Pengambilan (WIB)
+                        Jam Pengambilan
                       </label>
                       <input
                         type="text"
@@ -680,11 +682,52 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         maxLength={25}
                         value={pickupTime}
                         onChange={(e) => setPickupTime(e.target.value)}
-                        placeholder="Contoh: 09:00"
+                        onBlur={() => {
+                          const formatted = formatPickupTimeAuto(pickupTime);
+                          if (formatted) setPickupTime(formatted);
+                        }}
+                        placeholder="Misal: 12.30 / 15.00 / 20.00"
                         className="w-full h-10 px-3 bg-yama-surface border border-yama-border rounded-xl text-xs sm:text-sm font-mono font-semibold text-yama-dark placeholder:font-sans placeholder:font-normal placeholder:text-zinc-400"
                       />
+                      {pickupTime.trim() &&
+                      formatPickupTimeAuto(pickupTime) !== pickupTime.trim() ? (
+                        <div className="text-[11px] text-yama-orange font-semibold mt-1 font-mono">
+                          Otomatis: {formatPickupTimeAuto(pickupTime)}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
+
+                  {/* Quick Time Presets (Customizable by Admin) */}
+                  {(() => {
+                    const quickTimes = Array.isArray(settings.quickPickupTimes)
+                      ? settings.quickPickupTimes
+                      : DEFAULT_QUICK_PICKUP_TIMES;
+                    if (quickTimes.length === 0) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-zinc-500 mr-1">Pilihan cepat jam:</span>
+                        {quickTimes.map((rawPreset) => {
+                          const preset = formatPickupTimeAuto(rawPreset) || rawPreset;
+                          const active = formatPickupTimeAuto(pickupTime) === preset;
+                          return (
+                            <button
+                              key={rawPreset}
+                              type="button"
+                              onClick={() => setPickupTime(preset)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors whitespace-nowrap ${
+                                active
+                                  ? 'bg-yama-dark text-white border-yama-dark'
+                                  : 'bg-yama-surface text-zinc-600 border-yama-border hover:border-yama-orange hover:text-yama-dark'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
 
                   <p className="text-xs text-zinc-500 leading-relaxed">
                     <strong className="text-yama-dark">Keterangan:</strong> Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya. Default sewa <strong className="text-yama-dark">1 Hari / 24 Jam</strong>.

@@ -28,6 +28,7 @@ import {
   compressImageDataUrl,
   copyToClipboard,
   formatIndoDate,
+  formatPickupTimeAuto,
   formatRupiah,
   formatShortPrice,
   getDiscountPromoText,
@@ -220,7 +221,7 @@ export const ReceiptModal: React.FC<{
               </span>
               <span className="text-zinc-500">Jam Ambil Alat</span>
               <span className="text-right font-mono font-bold text-yama-dark">
-                {order.pickupTime ? `${order.pickupTime} WIB` : '-'}
+                {order.pickupTime ? formatPickupTimeAuto(order.pickupTime) : '-'}
               </span>
               <span className="text-zinc-500">Durasi</span>
               <span className="text-right font-mono">
@@ -294,11 +295,11 @@ export const ReceiptModal: React.FC<{
                   <strong>Jadwal Pengambilan Alat:</strong> Pengajuan pengambilan oleh{' '}
                   <strong>{order.customerName}</strong> pada{' '}
                   <strong>
-                    {formatIndoDate(order.startDate)} pukul {order.pickupTime} WIB
+                    {formatIndoDate(order.startDate)} pukul {formatPickupTimeAuto(order.pickupTime)}
                   </strong>{' '}
                   di basecamp Yamaventure Outdoor (batas pengembalian:{' '}
                   <strong>
-                    {formatIndoDate(order.endDate)} pukul {order.pickupTime} WIB
+                    {formatIndoDate(order.endDate)} pukul {formatPickupTimeAuto(order.pickupTime)}
                   </strong>
                   ).
                 </div>

@@ -17,6 +17,7 @@ import {
   ADMIN_WA_DISPLAY,
   ADMIN_WA_NUMBER,
   DEFAULT_EQUIPMENT_CATALOG,
+  DEFAULT_QUICK_PICKUP_TIMES,
   DEFAULT_STORE_SETTINGS,
   INSTAGRAM_URL,
   JATIM_MOUNTAINS,
@@ -101,12 +102,20 @@ export default function App() {
   const [customers, setCustomers] = useState<CustomerRecord[]>(() =>
     loadStoredJson<CustomerRecord[]>(STORAGE_KEYS.customers, createDemoCustomers)
   );
-  const [settings, setSettings] = useState<StoreSettings>(() =>
-    loadStoredJson<StoreSettings>(STORAGE_KEYS.settings, () => ({
+  const [settings, setSettings] = useState<StoreSettings>(() => {
+    const loaded = loadStoredJson<StoreSettings>(STORAGE_KEYS.settings, () => ({
       ...DEFAULT_STORE_SETTINGS,
       banks: DEFAULT_STORE_SETTINGS.banks.map((b) => ({ ...b })),
-    }))
-  );
+      quickPickupTimes: [...DEFAULT_QUICK_PICKUP_TIMES],
+    }));
+    return {
+      ...DEFAULT_STORE_SETTINGS,
+      ...loaded,
+      quickPickupTimes: Array.isArray(loaded.quickPickupTimes)
+        ? loaded.quickPickupTimes
+        : [...DEFAULT_QUICK_PICKUP_TIMES],
+    };
+  });
 
   // Cart & UI state
   const [cart, setCart] = useState<CartEntry[]>([]);
@@ -662,6 +671,7 @@ export default function App() {
     setSettings({
       ...DEFAULT_STORE_SETTINGS,
       banks: DEFAULT_STORE_SETTINGS.banks.map((b) => ({ ...b })),
+      quickPickupTimes: [...DEFAULT_QUICK_PICKUP_TIMES],
     });
     setCart([]);
     showToast('Seluruh data berhasil direset ke data demo bawaan.');

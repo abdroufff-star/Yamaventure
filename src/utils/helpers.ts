@@ -131,9 +131,76 @@ export function buildDynamicQris(staticPayload: string, amount: number): string 
   return withCrcTag + crc16CCITT(withCrcTag);
 }
 
+// ==================== PICKUP TIME AUTO-FORMATTER ====================
+export function getIndonesianTimePeriod(hour: number): 'Pagi' | 'Siang' | 'Sore' | 'Malam' {
+  if (hour >= 4 && hour <= 10) return 'Pagi';
+  if (hour >= 11 && hour <= 14) return 'Siang';
+  if (hour >= 15 && hour <= 17) return 'Sore';
+  return 'Malam';
+}
+
+export function formatPickupTimeAuto(raw?: string): string {
+  const input = String(raw || '').trim();
+  if (!input) return '';
+
+  const lower = input.toLowerCase();
+  const hasMalam = /\bmalam\b/.test(lower);
+  const hasSore = /\bsore\b/.test(lower);
+  const hasSiang = /\bsiang\b/.test(lower);
+
+  const cleaned = lower
+    .replace(/\b(wib|wita|wit|pagi|siang|sore|malam|jam|pukul)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  let hour: number | null = null;
+  let minute = 0;
+
+  const sepMatch = cleaned.match(/^(\d{1,2})\s*[:.,]\s*(\d{1,2})$/);
+  const compactMatch = cleaned.match(/^(\d{3,4})$/);
+  const hourOnlyMatch = cleaned.match(/^(\d{1,2})$/);
+
+  if (sepMatch) {
+    hour = parseInt(sepMatch[1], 10);
+    minute = parseInt(sepMatch[2], 10);
+  } else if (compactMatch) {
+    const digits = compactMatch[1];
+    hour = parseInt(digits.slice(0, digits.length - 2), 10);
+    minute = parseInt(digits.slice(-2), 10);
+  } else if (hourOnlyMatch) {
+    hour = parseInt(hourOnlyMatch[1], 10);
+    minute = 0;
+  }
+
+  if (hour === null || Number.isNaN(hour) || Number.isNaN(minute)) {
+    return input.replace(/\s*wib$/i, '').trim();
+  }
+
+  if (hour === 24 && minute === 0) {
+    hour = 0;
+  }
+
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return input.replace(/\s*wib$/i, '').trim();
+  }
+
+  if (hasMalam && hour >= 6 && hour <= 11) {
+    hour += 12;
+  } else if (hasSore && hour >= 3 && hour <= 6) {
+    hour += 12;
+  } else if (hasSiang && hour >= 1 && hour <= 2) {
+    hour += 12;
+  }
+
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  const period = getIndonesianTimePeriod(hour);
+  return `${hh}.${mm} ${period}`;
+}
+
 // ==================== RECEIPT & WHATSAPP TEXT BUILDERS ====================
 export function buildReceiptText(tx: RentalOrder): string {
-  const pickupLabel = tx.pickupTime ? `${tx.pickupTime} WIB` : '-';
+  const pickupLabel = tx.pickupTime ? formatPickupTimeAuto(tx.pickupTime) : '-';
   const collateralLabel = tx.collateralOwnerName
     ? `${tx.collateralType} a.n. ${tx.collateralOwnerName}`
     : tx.collateralType;
@@ -167,7 +234,7 @@ export function buildReceiptText(tx: RentalOrder): string {
 }
 
 export function buildOrderToAdminWaMessage(tx: RentalOrder): string {
-  const pickupLabel = tx.pickupTime ? `${tx.pickupTime} WIB` : 'Belum ditentukan';
+  const pickupLabel = tx.pickupTime ? formatPickupTimeAuto(tx.pickupTime) : 'Belum ditentukan';
   const collateralLabel = tx.collateralOwnerName
     ? `${tx.collateralType} a.n. ${tx.collateralOwnerName}`
     : tx.collateralType;

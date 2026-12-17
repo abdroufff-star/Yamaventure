@@ -48,6 +48,13 @@ export const VALIDATION_LIMITS = {
   MAX_ORDER_ITEMS: 30,
 };
 
+export const DEFAULT_QUICK_PICKUP_TIMES: string[] = [
+  '08.00 Pagi',
+  '12.30 Siang',
+  '15.00 Sore',
+  '20.00 Malam',
+];
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   discountEnabled: true,
   discountPercent: 10,
@@ -59,6 +66,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ],
   qrisPayload: DEMO_QRIS_STATIC,
   customLogo: '',
+  quickPickupTimes: [...DEFAULT_QUICK_PICKUP_TIMES],
 };
 
 export const DEFAULT_EQUIPMENT_CATALOG: EquipmentItem[] = [
