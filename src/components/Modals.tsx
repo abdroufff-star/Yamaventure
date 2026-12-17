@@ -21,6 +21,7 @@ import {
 import type { EquipmentCategory, EquipmentItem, RentalOrder, StoreSettings } from '../types';
 import {
   buildDynamicQris,
+  buildOrderToAdminWaMessage,
   buildReceiptText,
   buildWaLink,
   compressImageDataUrl,
@@ -146,9 +147,10 @@ export const PricelistModal: React.FC<{
 export const ReceiptModal: React.FC<{
   order: RentalOrder | null;
   settings: StoreSettings;
+  isAdmin?: boolean;
   onClose: () => void;
   onToast: (msg: string) => void;
-}> = ({ order, settings, onClose, onToast }) => {
+}> = ({ order, settings, isAdmin = false, onClose, onToast }) => {
   if (!order) return null;
 
   const qrisPayload =
@@ -164,11 +166,14 @@ export const ReceiptModal: React.FC<{
   };
 
   const handleCopy = async () => {
-    const ok = await copyToClipboard(buildReceiptText(order));
-    onToast(ok ? 'Nota berhasil disalin.' : 'Gagal menyalin nota.');
+    const ok = await copyToClipboard(
+      isAdmin ? buildReceiptText(order) : buildOrderToAdminWaMessage(order)
+    );
+    onToast(ok ? 'Rincian pesanan berhasil disalin.' : 'Gagal menyalin rincian pesanan.');
   };
 
-  const waReceiptUrl = buildWaLink(order.customerWa, buildReceiptText(order));
+  const waAdminOrderUrl = buildWaLink(ADMIN_WA_NUMBER, buildOrderToAdminWaMessage(order));
+  const waCustomerReceiptUrl = buildWaLink(order.customerWa, buildReceiptText(order));
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -268,39 +273,85 @@ export const ReceiptModal: React.FC<{
           </div>
         </div>
 
-        <div className="p-4 bg-yama-surface border-t border-yama-border grid grid-cols-2 gap-2 no-print">
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-          >
-            <Printer className="w-4 h-4 text-yama-orange" />
-            <span>Cetak Struk</span>
-          </button>
-          <a
-            href={waReceiptUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-          >
-            <Send className="w-4 h-4" />
-            <span>Kirim ke WA</span>
-          </a>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-          >
-            <Copy className="w-4 h-4" />
-            <span>Salin Nota</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="bg-yama-orange hover:bg-yama-orange-hover text-white font-semibold py-2.5 rounded-xl text-xs"
-          >
-            Tutup
-          </button>
+        <div className="p-4 bg-yama-surface border-t border-yama-border space-y-2.5 no-print">
+          {!isAdmin ? (
+            <div className="space-y-2">
+              <p className="text-[11px] text-zinc-600 text-center leading-snug">
+                Pesanan Anda sudah tercatat. Kirim rincian order ini ke{' '}
+                <strong className="text-yama-dark">WA Admin Yamaventure ({ADMIN_WA_DISPLAY})</strong>{' '}
+                agar segera diproses.
+              </p>
+              <a
+                href={waAdminOrderUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+              >
+                <Send className="w-4 h-4" />
+                <span>Kirim Pesanan ke WA Admin Yamaventure</span>
+              </a>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5 text-yama-orange" />
+                  <span>Cetak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Salin</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="bg-yama-orange hover:bg-yama-orange-hover text-white font-semibold py-2.5 rounded-xl text-xs"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+              >
+                <Printer className="w-4 h-4 text-yama-orange" />
+                <span>Cetak Struk</span>
+              </button>
+              <a
+                href={waCustomerReceiptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+              >
+                <Send className="w-4 h-4" />
+                <span>Kirim ke WA Penyewa</span>
+              </a>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+              >
+                <Copy className="w-4 h-4" />
+                <span>Salin Nota</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="bg-yama-orange hover:bg-yama-orange-hover text-white font-semibold py-2.5 rounded-xl text-xs"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -486,7 +486,11 @@ export default function App() {
     setCart([]);
     setCartOpen(false);
     setReceiptOrder(newOrder);
-    showToast(`Transaksi ${bookingCode} berhasil dibuat.`);
+    showToast(
+      isAdmin
+        ? `Transaksi ${bookingCode} berhasil dibuat.`
+        : `Order ${bookingCode} selesai! Klik Kirim ke WA Admin agar segera diproses.`
+    );
     return true;
   };
 
@@ -963,6 +967,7 @@ export default function App() {
       <ReceiptModal
         order={receiptOrder}
         settings={settings}
+        isAdmin={isAdmin}
         onClose={() => setReceiptOrder(null)}
         onToast={showToast}
       />

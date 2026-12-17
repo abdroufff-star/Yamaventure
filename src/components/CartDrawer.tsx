@@ -712,14 +712,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={cart.length === 0}
-              className="w-full bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-50 text-white font-semibold py-3.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              <span>Konfirmasi & Buat Struk</span>
-            </button>
+            <div className="space-y-1.5">
+              <button
+                type="submit"
+                disabled={cart.length === 0}
+                className="w-full bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-50 text-white font-semibold py-3.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                <span>{isAdmin ? 'Konfirmasi & Buat Struk' : 'Selesaikan Order & Kirim ke WA Admin'}</span>
+              </button>
+              {!isAdmin ? (
+                <p className="text-[11px] text-zinc-500 text-center">
+                  Setelah selesai, rincian order siap dikirim langsung ke WA Admin Yamaventure untuk diproses.
+                </p>
+              ) : null}
+            </div>
 
             {/* Contact Help */}
             <div className="pt-2 border-t border-yama-border text-center space-y-2">

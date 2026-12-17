@@ -156,6 +156,33 @@ export function buildReceiptText(tx: RentalOrder): string {
   return lines.join('\n');
 }
 
+export function buildOrderToAdminWaMessage(tx: RentalOrder): string {
+  const lines = [
+    `Halo Admin *Yamaventure Outdoor*, saya ingin konfirmasi pesanan sewa alat outdoor untuk segera diproses:`,
+    ``,
+    `*Kode Booking:* ${tx.bookingCode}`,
+    `*Nama Penyewa:* ${tx.customerName}`,
+    `*No. WhatsApp:* ${tx.customerWa}`,
+    `*Tanggal Sewa:* ${formatIndoDate(tx.startDate)} s/d ${formatIndoDate(tx.endDate)} (${tx.days} Hari)`,
+    `*Jaminan:* ${tx.collateralType}${tx.hasCollateralPhoto ? ' (Foto jaminan sudah dilampirkan)' : ''}`,
+    ``,
+    `*Rincian Pesanan:*`,
+    ...tx.items.map(
+      (i) => `• ${i.name} (${i.qty}x × ${tx.days} hr) = ${formatRupiah(i.price * i.qty * tx.days)}`
+    ),
+    ``,
+    `Subtotal: ${formatRupiah(tx.subtotal)}`,
+    ...(tx.discount > 0
+      ? [`Diskon${tx.discountPercent ? ` (${tx.discountPercent}%)` : ''}: -${formatRupiah(tx.discount)}`]
+      : []),
+    `*Total Bayar: ${formatRupiah(tx.total)}*`,
+    `*Metode Pembayaran:* ${tx.paymentMethod}${tx.bankSummary ? ` (${tx.bankSummary})` : ''}`,
+    ``,
+    `Mohon bantu diproses ya Admin. Terima kasih!`,
+  ];
+  return lines.join('\n');
+}
+
 export function buildWaReminderMessage(tx: RentalOrder): string {
   const due = getDueStatus(tx);
   const itemSummary = tx.items.map((i) => `• ${i.name} (${i.qty} unit)`).join('\n');
