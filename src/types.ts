@@ -29,6 +29,7 @@ export interface RentalOrder {
   customerWa: string;
   startDate: string;
   endDate: string;
+  pickupTime?: string;
   days: number;
   items: OrderItem[];
   subtotal: number;
@@ -38,6 +39,7 @@ export interface RentalOrder {
   paymentMethod: PaymentMethod;
   bankSummary: string;
   collateralType: CollateralType;
+  collateralOwnerName?: string;
   collateralPhoto: string;
   hasCollateralPhoto: boolean;
   status: OrderStatus;

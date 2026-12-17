@@ -44,6 +44,7 @@ export interface CheckoutPayload {
   customerWa: string;
   startDate: string;
   endDate: string;
+  pickupTime: string;
   days: number;
   subtotal: number;
   discount: number;
@@ -52,6 +53,7 @@ export interface CheckoutPayload {
   paymentMethod: PaymentMethod;
   bankSummary: string;
   collateralType: CollateralType;
+  collateralOwnerName: string;
   collateralPhoto: string;
   saveToCustomerBook: boolean;
 }
@@ -85,10 +87,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const [startDate, setStartDate] = useState(() => getTodayStr(0));
   const [endDate, setEndDate] = useState(() => getTodayStr(1));
+  const [pickupTime, setPickupTime] = useState('09:00');
   const [customerName, setCustomerName] = useState('');
   const [customerWa, setCustomerWa] = useState('');
   const [saveCustomer, setSaveCustomer] = useState(true);
   const [collateralType, setCollateralType] = useState<CollateralType>('e-KTP');
+  const [collateralOwnerName, setCollateralOwnerName] = useState('');
   const [collateralPhoto, setCollateralPhoto] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [selectedBankId, setSelectedBankId] = useState('');
@@ -242,9 +246,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
     const cleanName = customerName.trim().slice(0, VALIDATION_LIMITS.NAME_MAX);
     const cleanWa = customerWa.trim().slice(0, VALIDATION_LIMITS.WA_MAX);
+    const cleanCollateralOwner = collateralOwnerName.trim().slice(0, VALIDATION_LIMITS.NAME_MAX);
 
     if (!cleanName || cleanWa.length < VALIDATION_LIMITS.WA_MIN) {
       onToast('Lengkapi nama penyewa dan nomor WhatsApp aktif (min. 6 digit).');
+      return;
+    }
+    if (!cleanCollateralOwner) {
+      onToast('Masukkan keterangan jaminan atas nama siapa.');
       return;
     }
 
@@ -265,6 +274,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       customerWa: cleanWa,
       startDate,
       endDate,
+      pickupTime: pickupTime || '09:00',
       days: calc.days,
       subtotal: calc.subtotal,
       discount: calc.discount,
@@ -273,6 +283,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       paymentMethod,
       bankSummary,
       collateralType,
+      collateralOwnerName: cleanCollateralOwner,
       collateralPhoto,
       saveToCustomerBook: saveCustomer,
     });
@@ -280,9 +291,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     if (success) {
       setCustomerName('');
       setCustomerWa('');
+      setCollateralOwnerName('');
       setCollateralPhoto('');
       setStartDate(getTodayStr(0));
       setEndDate(getTodayStr(1));
+      setPickupTime('09:00');
       stopCamera();
     }
   };
@@ -443,8 +456,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   />
                 </div>
               </div>
-              <div className="text-[11px] text-zinc-500">
-                Default sewa <strong className="text-yama-dark">1 Hari / 24 Jam</strong>. Ubah tanggal kembali jika ingin menyewa lebih dari 1 hari.
+              <div>
+                <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                  Jam Pengambilan Alat (WIB)
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={pickupTime}
+                  onChange={(e) => setPickupTime(e.target.value)}
+                  className="w-full px-3 py-2 bg-yama-surface border border-yama-border rounded-xl text-xs font-mono font-semibold"
+                />
+              </div>
+              <div className="text-[11px] text-zinc-500 leading-relaxed">
+                <strong className="text-yama-dark">Keterangan:</strong> Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya. Default sewa <strong className="text-yama-dark">1 Hari / 24 Jam</strong>.
               </div>
             </div>
 
@@ -509,6 +534,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600">
+                    Jaminan Atas Nama
+                  </label>
+                  {customerName.trim() && collateralOwnerName.trim() !== customerName.trim() ? (
+                    <button
+                      type="button"
+                      onClick={() => setCollateralOwnerName(customerName.trim())}
+                      className="text-[11px] font-semibold text-yama-orange hover:underline"
+                    >
+                      Sama dengan penyewa
+                    </button>
+                  ) : null}
+                </div>
+                <input
+                  type="text"
+                  required
+                  maxLength={VALIDATION_LIMITS.NAME_MAX}
+                  value={collateralOwnerName}
+                  onChange={(e) => setCollateralOwnerName(e.target.value)}
+                  placeholder="Nama pemilik identitas (sesuai KTP/SIM/STNK)"
+                  className="w-full px-3 py-2 bg-white border border-yama-border rounded-xl text-xs"
+                />
               </div>
 
               <div className="flex items-start gap-2 text-[11px] text-zinc-600 leading-relaxed">

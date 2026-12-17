@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Backpack,
   Copy,
+  FileDown,
   Flame,
   Image as ImageIcon,
   Instagram,
@@ -32,6 +33,7 @@ import {
   getDiscountPromoText,
 } from '../utils/helpers';
 import { BrandLogo, DynamicQrCode } from './BrandArtwork';
+import { downloadReceiptPdf } from '../utils/pdfExport';
 
 // ==================== 1. PRICELIST MODAL ====================
 export const PricelistModal: React.FC<{
@@ -151,6 +153,8 @@ export const ReceiptModal: React.FC<{
   onClose: () => void;
   onToast: (msg: string) => void;
 }> = ({ order, settings, isAdmin = false, onClose, onToast }) => {
+  const [exportingPdf, setExportingPdf] = useState(false);
+
   if (!order) return null;
 
   const qrisPayload =
@@ -163,6 +167,18 @@ export const ReceiptModal: React.FC<{
     document.body.classList.add('printing-receipt');
     window.print();
     setTimeout(() => document.body.classList.remove('printing-receipt'), 500);
+  };
+
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await downloadReceiptPdf(order, settings);
+      onToast(`Struk ${order.bookingCode} berhasil diunduh sebagai PDF.`);
+    } catch {
+      onToast('Gagal membuat PDF struk pesanan.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleCopy = async () => {
@@ -202,10 +218,19 @@ export const ReceiptModal: React.FC<{
               <span className="text-right font-medium">
                 {formatIndoDate(order.startDate)} – {formatIndoDate(order.endDate)}
               </span>
+              <span className="text-zinc-500">Jam Ambil Alat</span>
+              <span className="text-right font-mono font-bold text-yama-dark">
+                {order.pickupTime ? `${order.pickupTime} WIB` : '-'}
+              </span>
               <span className="text-zinc-500">Durasi</span>
-              <span className="text-right font-mono">{order.days} Hari</span>
+              <span className="text-right font-mono">
+                {order.days} Hari ({order.days * 24} Jam)
+              </span>
               <span className="text-zinc-500">Jaminan</span>
-              <span className="text-right font-medium">{order.collateralType}</span>
+              <span className="text-right font-medium">
+                {order.collateralType}
+                {order.collateralOwnerName ? ` a.n. ${order.collateralOwnerName}` : ''}
+              </span>
               <span className="text-zinc-500">Pembayaran</span>
               <span className="text-right font-semibold text-yama-orange">
                 {order.paymentMethod}
@@ -263,8 +288,29 @@ export const ReceiptModal: React.FC<{
               </div>
             ) : null}
 
+            {order.pickupTime ? (
+              <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-950 leading-relaxed space-y-1">
+                <div>
+                  <strong>Jadwal Pengambilan Alat:</strong> Pengajuan pengambilan oleh{' '}
+                  <strong>{order.customerName}</strong> pada{' '}
+                  <strong>
+                    {formatIndoDate(order.startDate)} pukul {order.pickupTime} WIB
+                  </strong>{' '}
+                  di basecamp Yamaventure Outdoor (batas pengembalian:{' '}
+                  <strong>
+                    {formatIndoDate(order.endDate)} pukul {order.pickupTime} WIB
+                  </strong>
+                  ).
+                </div>
+                <div className="text-emerald-800 font-medium">
+                  Catatan: Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya.
+                </div>
+              </div>
+            ) : null}
+
             <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-3 text-[11px] text-zinc-700 leading-relaxed">
-              <strong>Ketentuan Jaminan:</strong> Identitas jaminan ({order.collateralType}) disimpan di basecamp Yamaventure Outdoor dan diambil kembali setelah pengembalian barang/alat selesai.
+              <strong>Ketentuan Jaminan:</strong> Identitas jaminan ({order.collateralType}
+              {order.collateralOwnerName ? ` atas nama ${order.collateralOwnerName}` : ''}) disimpan di basecamp Yamaventure Outdoor dan diambil kembali setelah pengembalian barang/alat selesai.
             </div>
 
             <div className="text-center text-[10px] text-zinc-400 pt-1">
@@ -290,63 +336,83 @@ export const ReceiptModal: React.FC<{
                 <Send className="w-4 h-4" />
                 <span>Kirim Pesanan ke WA Admin Yamaventure</span>
               </a>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={exportingPdf}
+                  onClick={() => void handleDownloadPdf()}
+                  className="bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>{exportingPdf ? 'Membuat PDF...' : 'Unduh PDF'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+                  className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5 text-yama-orange" />
-                  <span>Cetak</span>
+                  <span>Cetak Struk</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+                  className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Salin</span>
+                  <span>Salin Nota</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="bg-yama-orange hover:bg-yama-orange-hover text-white font-semibold py-2.5 rounded-xl text-xs"
+                  className="bg-zinc-200 hover:bg-zinc-300 text-yama-dark font-semibold py-2.5 rounded-xl text-xs transition-colors"
                 >
                   Tutup
                 </button>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-              >
-                <Printer className="w-4 h-4 text-yama-orange" />
-                <span>Cetak Struk</span>
-              </button>
-              <a
-                href={waCustomerReceiptUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-              >
-                <Send className="w-4 h-4" />
-                <span>Kirim ke WA Penyewa</span>
-              </a>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
-              >
-                <Copy className="w-4 h-4" />
-                <span>Salin Nota</span>
-              </button>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={exportingPdf}
+                  onClick={() => void handleDownloadPdf()}
+                  className="bg-yama-orange hover:bg-yama-orange-hover disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>{exportingPdf ? 'Membuat PDF...' : 'Unduh PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="bg-yama-dark hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Printer className="w-4 h-4 text-yama-orange" />
+                  <span>Cetak Struk</span>
+                </button>
+                <a
+                  href={waCustomerReceiptUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>Kirim ke WA Penyewa</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="bg-white hover:bg-zinc-100 border border-yama-border text-yama-dark font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Copy className="w-4 h-4" />
+                  <span>Salin Nota</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="bg-yama-orange hover:bg-yama-orange-hover text-white font-semibold py-2.5 rounded-xl text-xs"
+                className="w-full bg-zinc-200 hover:bg-zinc-300 text-yama-dark font-semibold py-2.5 rounded-xl text-xs transition-colors"
               >
                 Tutup
               </button>
@@ -373,7 +439,8 @@ export const CollateralLightboxModal: React.FC<{
         <div className="p-4 bg-yama-dark text-white flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-sm">
-              Jaminan {order.collateralType} — {order.customerName}
+              Jaminan {order.collateralType}
+              {order.collateralOwnerName ? ` a.n. ${order.collateralOwnerName}` : ''} — {order.customerName}
             </h3>
             <p className="text-[11px] text-zinc-400 font-mono">
               {order.bookingCode} ·{' '}

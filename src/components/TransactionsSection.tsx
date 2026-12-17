@@ -170,7 +170,9 @@ export const TransactionsSection: React.FC<TransactionsSectionProps> = ({
                     </span>
                     <span className="text-zinc-300">·</span>
                     <span className="text-zinc-500">
-                      {isDone ? 'Jaminan Dikembalikan' : `Jaminan Ditahan (${tx.collateralType})`}
+                      {isDone
+                        ? 'Jaminan Dikembalikan'
+                        : `Jaminan Ditahan (${tx.collateralType}${tx.collateralOwnerName ? ` a.n. ${tx.collateralOwnerName}` : ''})`}
                     </span>
                   </div>
                   <div className="font-mono tabular-nums text-sm font-bold text-yama-orange">
@@ -192,6 +194,12 @@ export const TransactionsSection: React.FC<TransactionsSectionProps> = ({
                       </strong>{' '}
                       ({tx.days} hr)
                     </div>
+                    {tx.pickupTime ? (
+                      <div className="text-zinc-600">
+                        Jam Ambil:{' '}
+                        <strong className="font-mono text-yama-dark">{tx.pickupTime} WIB</strong>
+                      </div>
+                    ) : null}
                     {tx.lastWaReminder ? (
                       <div className="text-emerald-700 font-medium">
                         Pengingat WA terakhir: {tx.lastWaReminder}

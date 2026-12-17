@@ -5,10 +5,12 @@ import {
   ChevronRight,
   Copy,
   Download,
+  FileDown,
   Flame,
   PieChart,
   Printer,
 } from 'lucide-react';
+import { ADMIN_WA_DISPLAY } from '../data/defaults';
 import type { EquipmentCategory, RentalOrder } from '../types';
 import {
   copyToClipboard,
@@ -18,6 +20,7 @@ import {
   formatRupiah,
   getCurrentMonthStr,
 } from '../utils/helpers';
+import { downloadRekapPdf } from '../utils/pdfExport';
 
 interface RekapSectionProps {
   orders: RentalOrder[];
@@ -150,6 +153,20 @@ export const RekapSection: React.FC<RekapSectionProps> = ({ orders, onToast }) =
     onToast(ok ? 'Rekap bulanan disalin untuk WhatsApp.' : 'Gagal menyalin rekap.');
   };
 
+  const handleDownloadPdf = () => {
+    try {
+      downloadRekapPdf({
+        monthKey: selectedMonth,
+        monthLabel,
+        orders: monthOrders,
+        ...metrics,
+      });
+      onToast(`Laporan PDF rekap ${monthLabel} berhasil diunduh.`);
+    } catch {
+      onToast('Gagal membuat file PDF laporan.');
+    }
+  };
+
   const handlePrint = () => {
     document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-rekap');
@@ -219,16 +236,45 @@ export const RekapSection: React.FC<RekapSectionProps> = ({ orders, onToast }) =
           </button>
           <button
             type="button"
-            onClick={handlePrint}
+            onClick={handleDownloadPdf}
             className="bg-yama-orange hover:bg-yama-orange-hover text-white px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5"
           >
-            <Printer className="w-4 h-4" />
+            <FileDown className="w-4 h-4" />
+            <span>Unduh PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="bg-white hover:bg-yama-surface border border-yama-border text-yama-dark px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Printer className="w-4 h-4 text-yama-orange" />
             <span>Cetak</span>
           </button>
         </div>
       </div>
 
       <div id="rekap-print-area" className="space-y-6">
+        {/* Print-Only Official Letterhead */}
+        <div className="print-only border-b-2 border-yama-dark pb-4 mb-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="font-display text-2xl font-bold uppercase tracking-wider text-yama-dark">
+                YAMAVENTURE <span className="text-yama-orange">OUTDOOR</span>
+              </div>
+              <div className="text-xs text-zinc-600">
+                Move and Explorer · @yamaventure · WA {ADMIN_WA_DISPLAY}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-bold uppercase text-yama-dark">
+                Laporan Rekap Transaksi
+              </div>
+              <div className="text-xs font-semibold text-yama-orange">
+                Periode: {monthLabel}
+              </div>
+            </div>
+          </div>
+        </div>
         {/* KPI Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-2xl p-5 border border-yama-border">

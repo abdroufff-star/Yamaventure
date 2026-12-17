@@ -133,12 +133,22 @@ export function buildDynamicQris(staticPayload: string, amount: number): string 
 
 // ==================== RECEIPT & WHATSAPP TEXT BUILDERS ====================
 export function buildReceiptText(tx: RentalOrder): string {
+  const pickupLabel = tx.pickupTime ? `${tx.pickupTime} WIB` : '-';
+  const collateralLabel = tx.collateralOwnerName
+    ? `${tx.collateralType} a.n. ${tx.collateralOwnerName}`
+    : tx.collateralType;
   const lines = [
     `*YAMAVENTURE OUTDOOR — STRUK SEWA*`,
     `Kode Booking: *${tx.bookingCode}*`,
     `Penyewa: ${tx.customerName} (${tx.customerWa})`,
-    `Periode: ${formatIndoDate(tx.startDate)} s/d ${formatIndoDate(tx.endDate)} (${tx.days} Hari)`,
-    `Jaminan: ${tx.collateralType}`,
+    `Periode: ${formatIndoDate(tx.startDate)} s/d ${formatIndoDate(tx.endDate)} (${tx.days} Hari / ${tx.days * 24} Jam)`,
+    ...(tx.pickupTime
+      ? [
+          `Pengajuan Jam Ambil Alat: *${pickupLabel}* (Kembali maks. ${formatIndoDate(tx.endDate)} pukul ${pickupLabel})`,
+          `Keterangan: Jam pengambilan akan dikonfirmasi langsung oleh Admin Yamaventure untuk kepastian jam pengambilannya.`,
+        ]
+      : []),
+    `Jaminan: ${collateralLabel}`,
     ``,
     `*Rincian Peralatan:*`,
     ...tx.items.map(
@@ -150,21 +160,26 @@ export function buildReceiptText(tx: RentalOrder): string {
     `*Total Bayar: ${formatRupiah(tx.total)}*`,
     `Metode: ${tx.paymentMethod}${tx.bankSummary ? ` (${tx.bankSummary})` : ''}`,
     ``,
-    `Catatan: Identitas jaminan disimpan di basecamp Yamaventure Outdoor dan diambil kembali setelah pengembalian barang/alat selesai.`,
+    `Catatan: Identitas jaminan (${collateralLabel}) disimpan di basecamp Yamaventure Outdoor dan diambil kembali setelah pengembalian barang/alat selesai.`,
     `Bantuan Admin: WA ${ADMIN_WA_DISPLAY} | IG ${INSTAGRAM_URL}`,
   ];
   return lines.join('\n');
 }
 
 export function buildOrderToAdminWaMessage(tx: RentalOrder): string {
+  const pickupLabel = tx.pickupTime ? `${tx.pickupTime} WIB` : 'Belum ditentukan';
+  const collateralLabel = tx.collateralOwnerName
+    ? `${tx.collateralType} a.n. ${tx.collateralOwnerName}`
+    : tx.collateralType;
   const lines = [
     `Halo Admin *Yamaventure Outdoor*, saya ingin konfirmasi pesanan sewa alat outdoor untuk segera diproses:`,
     ``,
     `*Kode Booking:* ${tx.bookingCode}`,
     `*Nama Penyewa:* ${tx.customerName}`,
     `*No. WhatsApp:* ${tx.customerWa}`,
-    `*Tanggal Sewa:* ${formatIndoDate(tx.startDate)} s/d ${formatIndoDate(tx.endDate)} (${tx.days} Hari)`,
-    `*Jaminan:* ${tx.collateralType}${tx.hasCollateralPhoto ? ' (Foto jaminan sudah dilampirkan)' : ''}`,
+    `*Tanggal Sewa:* ${formatIndoDate(tx.startDate)} s/d ${formatIndoDate(tx.endDate)} (${tx.days} Hari / ${tx.days * 24} Jam)`,
+    `*Pengajuan Jam Ambil Alat:* ${formatIndoDate(tx.startDate)}, pukul *${pickupLabel}*`,
+    `*Jaminan:* ${collateralLabel}${tx.hasCollateralPhoto ? ' (Foto jaminan sudah dilampirkan)' : ''}`,
     ``,
     `*Rincian Pesanan:*`,
     ...tx.items.map(
@@ -178,7 +193,7 @@ export function buildOrderToAdminWaMessage(tx: RentalOrder): string {
     `*Total Bayar: ${formatRupiah(tx.total)}*`,
     `*Metode Pembayaran:* ${tx.paymentMethod}${tx.bankSummary ? ` (${tx.bankSummary})` : ''}`,
     ``,
-    `Mohon bantu diproses ya Admin. Terima kasih!`,
+    `Mohon bantu konfirmasi kepastian jam pengambilan alatnya ya Admin (pengajuan pukul ${pickupLabel}). Terima kasih!`,
   ];
   return lines.join('\n');
 }
@@ -186,6 +201,9 @@ export function buildOrderToAdminWaMessage(tx: RentalOrder): string {
 export function buildWaReminderMessage(tx: RentalOrder): string {
   const due = getDueStatus(tx);
   const itemSummary = tx.items.map((i) => `• ${i.name} (${i.qty} unit)`).join('\n');
+  const collateralLabel = tx.collateralOwnerName
+    ? `${tx.collateralType} a.n. ${tx.collateralOwnerName}`
+    : tx.collateralType;
   const statusLine =
     due.code === 'overdue'
       ? `Masa sewa peralatan Anda telah *melewati batas waktu pengembalian (${due.daysLate} hari)* pada tanggal *${formatIndoDate(tx.endDate)}*.`
@@ -203,7 +221,7 @@ export function buildWaReminderMessage(tx: RentalOrder): string {
     `*Daftar Peralatan:*`,
     itemSummary,
     ``,
-    `Mohon segera mengembalikan peralatan ke basecamp Yamaventure Outdoor. Identitas jaminan (${tx.collateralType}) dapat diambil kembali saat pengembalian alat selesai.`,
+    `Mohon segera mengembalikan peralatan ke basecamp Yamaventure Outdoor. Identitas jaminan (${collateralLabel}) dapat diambil kembali saat pengembalian alat selesai.`,
     ``,
     `Jika ada kendala atau ingin perpanjang sewa, silakan balas pesan ini ya Kak. Terima kasih!`,
   ].join('\n');

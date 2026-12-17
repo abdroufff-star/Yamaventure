@@ -102,6 +102,7 @@ export function createDemoOrders(): RentalOrder[] {
       customerWa: '081234567801',
       startDate: getOffsetDateStr(-3),
       endDate: getOffsetDateStr(-1),
+      pickupTime: '08:00',
       days: 2,
       items: [
         { itemId: 'tenda-4', name: 'Tenda Kap 4', category: 'Tenda', price: 23000, qty: 1 },
@@ -114,6 +115,7 @@ export function createDemoOrders(): RentalOrder[] {
       paymentMethod: 'QRIS',
       bankSummary: '',
       collateralType: 'e-KTP',
+      collateralOwnerName: 'Rizky Pratama',
       collateralPhoto: '',
       hasCollateralPhoto: false,
       status: 'Aktif',
@@ -127,6 +129,7 @@ export function createDemoOrders(): RentalOrder[] {
       customerWa: '085678901234',
       startDate: getOffsetDateStr(-2),
       endDate: getOffsetDateStr(0),
+      pickupTime: '10:00',
       days: 2,
       items: [
         { itemId: 'tenda-2', name: 'Tenda Kap 2', category: 'Tenda', price: 20000, qty: 1 },
@@ -140,6 +143,7 @@ export function createDemoOrders(): RentalOrder[] {
       paymentMethod: 'Transfer',
       bankSummary: 'BCA 1234567890 a.n. Yamaventure Outdoor',
       collateralType: 'SIM',
+      collateralOwnerName: 'Siti Aisyah',
       collateralPhoto: '',
       hasCollateralPhoto: false,
       status: 'Aktif',
@@ -153,6 +157,7 @@ export function createDemoOrders(): RentalOrder[] {
       customerWa: '082133445566',
       startDate: getOffsetDateStr(0),
       endDate: getOffsetDateStr(3),
+      pickupTime: '15:00',
       days: 3,
       items: [
         { itemId: 'tenda-6', name: 'Tenda Kap 6', category: 'Tenda', price: 25000, qty: 1 },
@@ -166,6 +171,7 @@ export function createDemoOrders(): RentalOrder[] {
       paymentMethod: 'Tunai',
       bankSummary: '',
       collateralType: 'e-KTP',
+      collateralOwnerName: 'Dimas Saputra',
       collateralPhoto: '',
       hasCollateralPhoto: false,
       status: 'Aktif',
@@ -179,6 +185,7 @@ export function createDemoOrders(): RentalOrder[] {
       customerWa: '087711223344',
       startDate: getOffsetDateStr(-6),
       endDate: getOffsetDateStr(-4),
+      pickupTime: '09:00',
       days: 2,
       items: [
         { itemId: 'carrier-45', name: 'Carrier 45L', category: 'Tas', price: 13000, qty: 1 },
@@ -192,6 +199,7 @@ export function createDemoOrders(): RentalOrder[] {
       paymentMethod: 'QRIS',
       bankSummary: '',
       collateralType: 'Kartu Pelajar / Mahasiswa',
+      collateralOwnerName: 'Nadia Putri',
       collateralPhoto: '',
       hasCollateralPhoto: false,
       status: 'Selesai',
